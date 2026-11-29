@@ -71,15 +71,14 @@ export function MonitorPage() {
       <div className="flex items-center gap-4 mb-6">
         <div className="w-12 h-12 rounded-xl bg-emerald-500/15 flex items-center justify-center">
           <Monitor className="w-6 h-6 text-emerald-400" />
-        </div>
-        <div>
+        </div>        <div>
           <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">游戏内监控</h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">在游戏中实时显示硬件性能数据</p>
         </div>
       </div>
 
       {/* 合并容器：预览 + 当前配置（占满可用宽度） */}
-      <div className="card w-full p-6">
+      <div className="card w-full p-5">
         {/* 监控面板预览 */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)]">监控面板预览</h2>

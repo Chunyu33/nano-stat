@@ -1,9 +1,16 @@
 /**
- * 侧边栏导航组件
- * 提供主要功能区域的导航
+ * 侧边栏导航组件（液态玻璃 Dock 形态）
+ *
+ * 与卡片同一材质语言的悬浮玻璃面板：
+ * - 不再贴满整个左缘，而是带内边距的圆角悬浮面板（视觉上与内容卡片"同层"）
+ * - 顶部品牌区（Logo + 名称），中部胶囊导航项，底部退出应用按钮（弹窗二次确认）
+ * - 折叠切换在标题栏左侧按钮；折叠时点击侧栏任意非菜单区域即可展开
+ * - 导航项的 hover/active 状态集中在 globals.css（.nav-item），避免内联样式覆盖 hover
  */
 
-import { Cpu, Monitor, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Cpu, Monitor, Info, Power } from 'lucide-react';
+import { ExitConfirmDialog } from './ExitConfirmDialog';
 
 /** 导航项类型 */
 type NavItem = 'hardware' | 'monitor' | 'about';
@@ -27,59 +34,104 @@ const navItems: { id: NavItem; label: string; icon: typeof Cpu }[] = [
 ];
 
 export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }: SidebarProps) {
+  // 退出确认弹窗开关：二次确认在弹窗内完成，按钮本身单击即弹窗
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+
   return (
-    <aside 
-      style={{ 
-        width: collapsed ? '72px' : '200px',
+    <>
+    <aside
+      onClick={() => {
+        // 折叠时点击非菜单区域（品牌区/空白处）直接展开；
+        // 菜单项与退出按钮内部会 stopPropagation，各自保留自己的行为
+        if (collapsed) {
+          onToggleCollapse();
+        }
+      }}
+      title={collapsed ? '点击展开侧边栏' : undefined}
+      style={{
+        width: collapsed ? '64px' : '204px',
+        // 悬浮 Dock：四周留出缝隙，露出背后的光晕与亚克力桌面
+        margin: '10px 6px 10px 10px',
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: 'var(--color-bg-sidebar)', 
-        borderRight: '1px solid var(--color-border)',
+        backgroundColor: 'var(--color-bg-sidebar)',
+        backdropFilter: 'blur(20px) saturate(150%)',
+        border: '1px solid var(--color-border)',
+        borderRadius: '16px',
+        boxShadow: 'inset 0 1px 0 var(--glass-highlight), var(--glass-shadow)',
         transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease',
         overflow: 'hidden',
-        flexShrink: 0
+        flexShrink: 0,
+        // 折叠时整栏可点击展开，给 pointer 光标提示
+        cursor: collapsed ? 'pointer' : 'default',
       }}
     >
-      {/* 导航菜单 */}
-      <nav style={{ flex: 1, padding: collapsed ? '24px 12px' : '24px 16px', transition: 'padding 0.3s ease' }}>
-        <ul style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {/* 品牌区：收起时只显示 Logo */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: collapsed ? 'center' : 'flex-start',
+          gap: '10px',
+          padding: collapsed ? '14px 0' : '14px 16px',
+        }}
+      >
+        <img src="/icons/32x32.png" alt="NanoStat" style={{ width: '24px', height: '24px', flexShrink: 0 }} />
+        {/* 收起时不渲染文本节点：若保留 0 宽 span，flex gap 仍会占据间隙把 Logo 推离中心 */}
+        {!collapsed && (
+          <span
+            style={{
+              fontSize: '14px',
+              fontWeight: 600,
+              color: 'var(--color-primary)',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            NanoStat
+          </span>
+        )}
+      </div>
+      {/* 品牌区与导航的分隔线（随收起状态内缩） */}
+      <div style={{ height: '1px', backgroundColor: 'var(--color-border)', margin: collapsed ? '0 10px' : '0 14px' }} />
+
+      {/* 导航菜单（点击菜单项不触发展开逻辑） */}
+      <nav style={{ flex: 1, padding: '12px 10px' }}>
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeItem === item.id;
-            
+
             return (
               <li key={item.id}>
                 <button
-                  onClick={() => onNavigate(item.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate(item.id);
+                  }}
                   title={collapsed ? item.label : undefined}
+                  className={isActive ? 'nav-item active' : 'nav-item'}
                   style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
                     justifyContent: collapsed ? 'center' : 'flex-start',
-                    gap: '12px',
-                    padding: collapsed ? '12px' : '12px 16px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 500,
-                    transition: 'all 0.2s ease',
-                    backgroundColor: isActive ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
-                    color: isActive ? '#10b981' : 'var(--color-text-secondary)',
-                    borderLeft: isActive ? '3px solid #10b981' : '3px solid transparent',
+                    padding: collapsed ? '10px' : '10px 12px',
+                    // 收起时：紧凑方形按钮居中显示（整宽方块在窄栏里看起来偏歪）
+                    width: collapsed ? '40px' : '100%',
+                    margin: collapsed ? '0 auto' : undefined,
+                    borderRadius: collapsed ? '12px' : '10px',
                   }}
                 >
-                  <Icon style={{ width: '20px', height: '20px', flexShrink: 0 }} />
-                  <span style={{ 
-                    opacity: collapsed ? 0 : 1, 
-                    width: collapsed ? 0 : 'auto',
-                    overflow: 'hidden',
-                    whiteSpace: 'nowrap',
-                    transition: 'opacity 0.2s ease, width 0.3s ease'
-                  }}>
-                    {item.label}
-                  </span>
+                  <Icon style={{ width: '18px', height: '18px', flexShrink: 0 }} />
+                  {/* 同上：收起时不渲染文本，保证图标在按钮内绝对居中 */}
+                  {!collapsed && (
+                    <span
+                      style={{
+                        overflow: 'hidden',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {item.label}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -87,33 +139,32 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
         </ul>
       </nav>
 
-      {/* 收缩按钮 */}
-      <div style={{ padding: '16px', borderTop: '1px solid var(--color-border)' }}>
+      {/* 退出应用：单击弹确认弹窗，二次确认在弹窗内完成 */}
+      <div style={{ padding: '10px 12px 12px', borderTop: '1px solid var(--color-border)' }}>
         <button
-          onClick={onToggleCollapse}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '10px',
-            borderRadius: '8px',
-            border: '1px solid var(--color-border)',
-            cursor: 'pointer',
-            backgroundColor: 'var(--color-bg-input)',
-            color: 'var(--color-text-muted)',
-            transition: 'all 0.2s ease'
+          onClick={(e) => {
+            e.stopPropagation();
+            setExitConfirmOpen(true);
           }}
-          title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+          className="nav-exit"
+          style={
+            collapsed
+              ? { width: '32px', height: '32px', margin: '0 auto', borderRadius: '999px', padding: 0 }
+              : undefined
+          }
+          title="退出应用"
         >
-          {collapsed ? (
-            <ChevronRight style={{ width: '18px', height: '18px' }} />
-          ) : (
-            <ChevronLeft style={{ width: '18px', height: '18px' }} />
-          )}
+          <Power style={{ width: '15px', height: '15px', flexShrink: 0 }} />
+          {!collapsed && <span>退出应用</span>}
         </button>
       </div>
+
     </aside>
+
+    {/* 退出确认弹窗移出 aside：Radix Portal 的事件会沿 React 组件树冒泡，
+        放在 aside 内会让弹窗内的点击（取消/遮罩）触发"折叠时点击展开" */}
+    <ExitConfirmDialog open={exitConfirmOpen} onOpenChange={setExitConfirmOpen} />
+    </>
   );
 }
 

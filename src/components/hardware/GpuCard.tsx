@@ -1,10 +1,12 @@
 /**
  * GPU 信息卡片组件
- * 展示 GPU 详细信息和使用率图表
+ * 紧凑指标行 + sparkline，展示 GPU 核心指标
  */
 
 import { MonitorPlay } from 'lucide-react';
-import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
+import { tempColor, usageColor } from '../../utils/format';
+import { MetricRow } from './MetricRow';
+import { Sparkline } from './Sparkline';
 import type { GpuInfo } from '../../types/hardware';
 
 interface GpuCardProps {
@@ -15,26 +17,20 @@ interface GpuCardProps {
 }
 
 export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
-  // 将历史数据转换为图表格式
-  const chartData = usageHistory.map((value, index) => ({
-    index,
-    usage: value,
-  }));
-
   // 如果没有 GPU 信息
   if (!gpu) {
     return (
-      <div className="card" style={{ padding: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-          <div className="w-9 h-9 rounded-lg bg-green-500/15 flex items-center justify-center">
-            <MonitorPlay className="w-4 h-4 text-green-400" />
+      <div className="card p-3">
+        <div className="flex items-center gap-2.5 mb-3">
+          <div className="w-7 h-7 rounded-md bg-emerald-500/15 flex items-center justify-center">
+            <MonitorPlay className="w-3.5 h-3.5 text-emerald-400" />
           </div>
           <div>
-            <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>显卡</h3>
-            <p className="text-xs text-gray-500">未检测到可用 GPU</p>
+            <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">显卡</h3>
+            <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">未检测到可用 GPU</p>
           </div>
         </div>
-        <div className="text-center py-8 text-gray-500 text-sm">
+        <div className="text-center py-8 text-[var(--color-text-muted)] text-sm">
           未检测到显卡，请检查驱动程序是否正常安装
         </div>
       </div>
@@ -43,104 +39,67 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
 
   // 计算显存使用率
   const vramUsagePercent = gpu.vram_total > 0 ? (gpu.vram_used / gpu.vram_total) * 100 : 0;
+  const usageC = usageColor(gpu.usage);
+  const vramC = usageColor(vramUsagePercent);
+  const tempC = gpu.temperature ? tempColor(gpu.temperature) : undefined;
 
   return (
-    <div className="card" style={{ padding: '16px' }}>
-      {/* 卡片标题 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-        <div className="w-9 h-9 rounded-lg bg-green-500/15 flex items-center justify-center">
-          <MonitorPlay className="w-4 h-4 text-green-400" />
+    <div className="card p-3">
+      {/* 卡片标题：小图标 + 名称，行高收紧 */}
+      <div className="flex items-center gap-2.5 mb-3">
+        <div className="w-7 h-7 rounded-md bg-emerald-500/15 flex items-center justify-center">
+          <MonitorPlay className="w-3.5 h-3.5 text-emerald-400" />
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>显卡</h3>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)' }} className="truncate">{gpu.name}</p>
-        </div>
-      </div>
-
-      {/* 主要信息区域 */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-        {/* 显卡占用 */}
-        <div className="bg-[var(--color-bg-input)] rounded-lg" style={{ padding: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>显卡占用</span>
-            <span className="text-xl font-bold text-green-400">
-              {gpu.usage.toFixed(0)}%
-            </span>
-          </div>
-          <div className="h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-green-500 rounded-full transition-all duration-300"
-              style={{ width: `${gpu.usage}%` }}
-            />
-          </div>
-        </div>
-
-        {/* 显存占用 */}
-        <div className="bg-[var(--color-bg-input)] rounded-lg" style={{ padding: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>显存占用</span>
-            <span className="text-xl font-bold text-green-400">
-              {vramUsagePercent.toFixed(0)}%
-            </span>
-          </div>
-          <div className="h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-green-500 rounded-full transition-all duration-300"
-              style={{ width: `${vramUsagePercent}%` }}
-            />
-          </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">显卡</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] truncate leading-tight mt-0.5">{gpu.name}</p>
         </div>
       </div>
 
-      {/* 使用率图表 */}
-      <div className="bg-[var(--color-bg-input)] rounded-lg" style={{ height: '80px', marginBottom: '14px', padding: '8px' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData}>
-            <defs>
-              <linearGradient id="gpuGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <YAxis domain={[0, 100]} hide />
-            <Area
-              type="monotone"
-              dataKey="usage"
-              stroke="#10b981"
-              strokeWidth={1.5}
-              fill="url(#gpuGradient)"
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+      {/* 核心指标行 */}
+      <div className="flex flex-col gap-2.5 mb-3">
+        <MetricRow
+          label="占用"
+          value={`${gpu.usage.toFixed(0)}%`}
+          color={usageC}
+          barPercent={gpu.usage}
+          barColor={usageC}
+        />
+        <MetricRow
+          label="显存"
+          value={`${(gpu.vram_used / 1024).toFixed(1)} / ${(gpu.vram_total / 1024).toFixed(0)} GB（${vramUsagePercent.toFixed(0)}%）`}
+          color={vramC}
+          barPercent={vramUsagePercent}
+          barColor={vramC}
+        />
+        {gpu.temperature != null && (
+          <MetricRow
+            label="温度"
+            value={`${gpu.temperature.toFixed(0)}°C`}
+            color={tempC}
+          />
+        )}
       </div>
 
-      {/* 详细信息 */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }} className="text-xs">
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span className="text-gray-500">显存</span>
-          <span className="text-gray-300">
-            {(gpu.vram_used / 1024).toFixed(1)} / {(gpu.vram_total / 1024).toFixed(0)} GB ({vramUsagePercent.toFixed(0)}%)
-          </span>
+      {/* 使用率趋势 sparkline */}
+      <div className="mb-3">
+        <Sparkline data={usageHistory} color={usageC} />
+      </div>
+
+      {/* 静态/动态补充参数：紧凑两列，数值等宽 */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+        <div className="flex justify-between">
+          <span className="text-[var(--color-text-muted)]">功耗</span>
+          <span className="metric-num text-[var(--color-text-secondary)]">{gpu.power_usage ? `${gpu.power_usage.toFixed(0)}W` : '--'}</span>
         </div>
-        {gpu.temperature && (
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="text-gray-500">温度</span>
-            <span className="text-orange-400 font-medium">{gpu.temperature.toFixed(0)}°C</span>
-          </div>
-        )}
-        {gpu.power_usage && (
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="text-gray-500">功耗</span>
-            <span className="text-gray-300">{gpu.power_usage.toFixed(0)}W</span>
-          </div>
-        )}
-        {gpu.core_clock && (
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="text-gray-500">核心频率</span>
-            <span className="text-green-400 font-medium">{gpu.core_clock} MHz</span>
-          </div>
-        )}
+        <div className="flex justify-between">
+          <span className="text-[var(--color-text-muted)]">核心频率</span>
+          <span className="metric-num text-[var(--color-text-secondary)]">{gpu.core_clock ? `${gpu.core_clock} MHz` : '--'}</span>
+        </div>
+        <div className="flex justify-between col-span-2">
+          <span className="text-[var(--color-text-muted)]">总线</span>
+          <span className="metric-num text-[var(--color-text-secondary)] truncate">{gpu.pcie_info ?? '--'}</span>
+        </div>
       </div>
     </div>
   );

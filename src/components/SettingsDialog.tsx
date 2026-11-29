@@ -12,10 +12,9 @@
 import { useState, useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Monitor, Settings2, Eye, Sun, Moon, Laptop } from 'lucide-react';
+import { X, Monitor, Settings2, Eye, MemoryStick } from 'lucide-react';
 import type { MonitorSettings, MonitorPosition, DisplayItems } from '../types/hardware';
 import { showOverlayWindow, hideOverlayWindow, updateOverlayPosition, updateMonitorSettings } from '../api/hardware';
-import { useTheme, type ThemeMode } from '../hooks/useTheme';
 import { Checkbox } from './ui/Checkbox';
 
 interface SettingsDialogProps {
@@ -49,13 +48,6 @@ const refreshIntervalOptions = [
   { value: 5000, label: '5秒' },
 ];
 
-/** 主题选项配置 */
-const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { value: 'dark', label: '深色', icon: Moon },
-  { value: 'light', label: '浅色', icon: Sun },
-  { value: 'system', label: '跟随系统', icon: Laptop },
-];
-
 /** 遮罩层动画 */
 const overlayMotion = {
   initial: { opacity: 0 },
@@ -75,8 +67,6 @@ const contentMotion = {
 export function SettingsDialog({ open, onOpenChange, settings, onSave }: SettingsDialogProps) {
   // 本地状态，用于编辑
   const [localSettings, setLocalSettings] = useState<MonitorSettings>(settings);
-  // 主题
-  const { theme, setTheme } = useTheme();
   // ref 同步最新设置，避免异步回调中使用过期的闭包值
   const settingsRef = useRef(localSettings);
   // 防抖定时器
@@ -161,6 +151,16 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
     updateLocalSettings({ ...settingsRef.current, font_size: fontSize });
   };
 
+  // 处理自动内存释放开关变更
+  const handleAutoCleanEnabledChange = (enabled: boolean) => {
+    updateLocalSettings({ ...settingsRef.current, auto_clean_enabled: enabled });
+  };
+
+  // 处理自动内存释放阈值变更（可用内存低于该值时触发）
+  const handleAutoCleanThresholdChange = (thresholdMb: number) => {
+    updateLocalSettings({ ...settingsRef.current, auto_clean_threshold_mb: thresholdMb });
+  };
+
   // 保存设置
   const handleSave = async () => {
     onSave(localSettings);
@@ -190,13 +190,13 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
           <Dialog.Portal forceMount>
             {/* 遮罩层 */}
             <Dialog.Overlay forceMount asChild>
-              <motion.div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50" {...overlayMotion} />
+              <motion.div className="fixed inset-0 bg-black/45 backdrop-blur-md z-50" {...overlayMotion} />
             </Dialog.Overlay>
 
             {/* 弹窗内容 */}
             <Dialog.Content forceMount asChild>
               <motion.div
-                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[50vw] min-w-[560px] max-w-[900px] max-h-[85vh] rounded-xl shadow-2xl z-50 overflow-hidden bg-[var(--color-bg-card)] border border-[var(--color-border)]"
+                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[50vw] min-w-[560px] max-w-[900px] max-h-[85vh] rounded-2xl glass-panel z-50 overflow-hidden border border-[var(--color-border)]"
                 {...contentMotion}
               >
                 {/* 标题栏 */}
@@ -221,10 +221,10 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                 </div>
 
                 {/* 设置内容 */}
-                <div className="p-6 flex flex-col gap-6 overflow-y-auto max-h-[60vh]">
+                <div className="p-5 flex flex-col gap-5 overflow-y-auto max-h-[60vh]">
                   {/* 游戏内监控开关 */}
                   <div
-                    className="flex items-center justify-between rounded-lg p-4 bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+                    className="flex items-center justify-between rounded-xl p-4 bg-[var(--color-bg-input)] border border-[var(--color-border)]"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
@@ -263,9 +263,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                         <button
                           key={option.value}
                           onClick={() => handlePositionChange(option.value)}
-                          className={`rounded-lg font-medium transition-all px-2 py-2.5 text-xs ${
+                          className={`rounded-xl font-medium transition-all px-2 py-2.5 text-xs ${
                             localSettings.position === option.value
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                              ? 'bg-[var(--color-card-glow)] text-[var(--color-primary)] border border-emerald-500/40'
                               : 'bg-[var(--color-bg-input)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-border-light)] hover:text-[var(--color-text-primary)]'
                           }`}
                         >
@@ -296,7 +296,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                       ].map(item => (
                         <div
                           key={item.key}
-                          className="flex items-center rounded-lg transition-colors border px-3.5 py-2.5 bg-[var(--color-bg-input)] border-[var(--color-border)]"
+                          className="flex items-center rounded-xl transition-colors border px-3.5 py-2.5 bg-[var(--color-bg-input)] border-[var(--color-border)]"
                         >
                           <Checkbox
                             checked={localSettings.display_items[item.key]}
@@ -316,9 +316,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                         <button
                           key={option.value}
                           onClick={() => handleRefreshIntervalChange(option.value)}
-                          className={`flex-1 rounded-lg font-medium transition-all px-4 py-2.5 text-[13px] ${
+                          className={`flex-1 rounded-xl font-medium transition-all px-4 py-2.5 text-[13px] ${
                             localSettings.refresh_interval === option.value
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                              ? 'bg-[var(--color-card-glow)] text-[var(--color-primary)] border border-emerald-500/40'
                               : 'bg-[var(--color-bg-input)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-border-light)] hover:text-[var(--color-text-primary)]'
                           }`}
                         >
@@ -332,7 +332,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <p className="text-sm font-medium text-[var(--color-text-primary)]">背景透明度</p>
-                      <span className="text-sm font-semibold text-[#10b981]">{localSettings.opacity}%</span>
+                      <span className="text-sm font-semibold text-[var(--color-primary)]">{localSettings.opacity}%</span>
                     </div>
                     <input
                       type="range"
@@ -351,7 +351,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <p className="text-sm font-medium text-[var(--color-text-primary)]">文字大小</p>
-                      <span className="text-sm font-semibold text-[#10b981]">{localSettings.font_size}px</span>
+                      <span className="text-sm font-semibold text-[var(--color-primary)]">{localSettings.font_size}px</span>
                     </div>
                     <input
                       type="range"
@@ -366,42 +366,75 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                     </p>
                   </div>
 
-                  {/* 主题切换 */}
+                  {/* 内存释放：自动清理开关 + 触发阈值 */}
                   <div>
-                    <p className="text-sm font-medium text-[var(--color-text-primary)] mb-3">主题</p>
-                    <div className="flex gap-2.5">
-                      {themeOptions.map(option => {
-                        const Icon = option.icon;
-                        return (
-                          <button
-                            key={option.value}
-                            onClick={() => setTheme(option.value)}
-                            className={`flex-1 flex items-center justify-center gap-2 rounded-lg font-medium transition-all px-4 py-2.5 text-[13px] ${
-                              theme === option.value
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                                : 'bg-[var(--color-bg-input)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-border-light)] hover:text-[var(--color-text-primary)]'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                            {option.label}
-                          </button>
-                        );
-                      })}
+                    <div
+                      className="flex items-center justify-between rounded-xl p-4 bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                          <MemoryStick className="w-4 h-4 text-purple-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-[var(--color-text-primary)]">自动内存释放</p>
+                          <p className="text-xs text-[var(--color-text-muted)]">可用内存不足时自动清理缓存与闲置进程占用的内存</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleAutoCleanEnabledChange(!localSettings.auto_clean_enabled)}
+                        className={`relative w-11 h-6 rounded-full transition-colors ${
+                          localSettings.auto_clean_enabled
+                            ? 'bg-emerald-500 shadow-[0_0_8px_var(--color-card-glow)]'
+                            : 'bg-gray-600 shadow-none'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all duration-200 ${
+                            localSettings.auto_clean_enabled ? 'left-5' : 'left-0.5'
+                          }`}
+                        />
+                      </button>
                     </div>
+
+                    {/* 触发阈值：仅在开关开启时展示，避免无效设置项干扰 */}
+                    {localSettings.auto_clean_enabled && (
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-sm font-medium text-[var(--color-text-primary)]">触发阈值</p>
+                          <span className="text-sm font-semibold text-[var(--color-primary)]">
+                            {(localSettings.auto_clean_threshold_mb / 1024).toFixed(1)} GB
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={1024}
+                          max={8192}
+                          step={256}
+                          value={localSettings.auto_clean_threshold_mb}
+                          onChange={e => handleAutoCleanThresholdChange(Number(e.target.value))}
+                          className="w-full h-2 bg-[var(--color-bg-input)] rounded-lg appearance-none cursor-pointer accent-emerald-500 border border-[var(--color-border)]"
+                        />
+                        <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5">
+                          可用内存低于该值时自动执行释放（冷却 10 分钟，避免频繁清理导致卡顿）；也可在硬件信息页的内存卡片中手动一键释放
+                        </p>
+                      </div>
+                    )}
                   </div>
+
+                  {/* 主题切换已移至标题栏图标按钮 */}
                 </div>
 
                 {/* 底部按钮 */}
                 <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--color-border)] bg-[var(--color-bg-sidebar)]">
                   <button
                     onClick={() => onOpenChange(false)}
-                    className="px-5 py-2.5 text-[13px] font-medium text-[var(--color-text-secondary)] bg-transparent border border-[var(--color-border)] rounded-lg cursor-pointer transition-all hover:text-[var(--color-text-primary)]"
+                    className="px-5 py-2.5 text-[13px] font-medium text-[var(--color-text-secondary)] bg-transparent border border-[var(--color-border)] rounded-xl cursor-pointer transition-all hover:text-[var(--color-text-primary)]"
                   >
                     关闭
                   </button>
                   <button
                     onClick={handleSave}
-                    className="px-6 py-2.5 text-[13px] font-semibold text-white bg-[#10b981] border-none rounded-lg cursor-pointer transition-all hover:bg-[#0da271]"
+                    className="px-6 py-2.5 text-[13px] font-semibold text-white bg-[#10b981] border-none rounded-xl cursor-pointer transition-all hover:bg-[#0da271]"
                   >
                     保存设置
                   </button>

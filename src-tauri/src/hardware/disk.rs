@@ -85,7 +85,7 @@ pub fn get_disk_rates() -> Option<(f64, f64)> {
         return None;
     }
 
-    let mut guard = PDH_STATE.lock().ok()?;
+    let mut guard = PDH_STATE.lock().unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         let mut query = PDH_HQUERY::default();
         if unsafe { PdhOpenQueryW(None, 0, &mut query) } != 0 {

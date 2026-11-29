@@ -16,6 +16,7 @@ pub mod game;
 pub mod lhm;
 pub mod fps;
 pub mod display;
+pub mod memclean;
 pub mod types;
 
 use types::*;
@@ -32,8 +33,11 @@ pub static SYSTEM: Lazy<Mutex<System>> = Lazy::new(|| {
 
 /// 获取完整的硬件概览信息
 pub fn get_hardware_overview() -> HardwareOverview {
-    let mut sys = SYSTEM.lock().unwrap();
-    sys.refresh_all();
+    let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
+    // 概览只需要 CPU（使用率/频率）与内存；磁盘/网络走各自的独立采集器，
+    // 不需要 refresh_all 的全量进程枚举（概览仅在首次/手动刷新时调用）
+    sys.refresh_cpu_all();
+    sys.refresh_memory();
     
     HardwareOverview {
         cpu: cpu::get_cpu_info(&sys),
@@ -47,13 +51,23 @@ pub fn get_hardware_overview() -> HardwareOverview {
 
 /// 获取实时监控数据（用于游戏内监控面板）
 pub fn get_realtime_stats() -> RealtimeStats {
-    let mut sys = SYSTEM.lock().unwrap();
-    
-    // 实时监控只关心 CPU、内存的使用率，避免 refresh_all 的全量开销
-    // （磁盘、进程等静态数据由 get_hardware_overview 负责）
-    sys.refresh_cpu_usage();
-    sys.refresh_memory();
-    
+    // 步骤 1：锁内只做 sysinfo 刷新与取值快照（毫秒级），
+    // 避免与慢速查询（WMI/管道刷新/进程枚举）互相阻塞
+    let (cpu_usage, cpu_frequency, memory_info, memory_usage) = {
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
+        // 实时监控只关心 CPU、内存的使用率，避免 refresh_all 的全量开销
+        // （磁盘、进程等静态数据由 get_hardware_overview 负责）
+        sys.refresh_cpu_usage();
+        sys.refresh_memory();
+        (
+            cpu::get_cpu_usage(&sys),
+            cpu::get_cpu_frequency(&sys),
+            memory::get_memory_info(&sys),
+            memory::get_memory_usage(&sys),
+        )
+    };
+
+    // 步骤 2：锁外的独立/慢速查询
     // FPS 采集：始终按前台窗口进程统计（全屏游戏=游戏帧率，桌面=前台应用帧率），
     // 拿不到前台进程（如悬浮窗自身在前台）时才统计所有进程。
     // 避免混入 DWM 合成器与后台应用的 Present 事件导致数值偏高。
@@ -61,28 +75,33 @@ pub fn get_realtime_stats() -> RealtimeStats {
     fps::set_target_pid(game::get_foreground_pid());
     fps::settle_fps();
 
-    // GPU 实时补充指标（NVML：显存/频率/功耗）
-    let (vram_used, vram_total, gpu_clock, gpu_power) = gpu::get_gpu_extra();
+    // GPU 实时指标：一次 NVML 会话取全量（使用率/温度/显存/频率/功耗），
+    // 避免每秒多次抢锁与重复查询
+    let gpu_rt = gpu::get_gpu_realtime();
 
     // 磁盘读写速率（MB/s）
     let disk_rates = disk::get_disk_rates();
 
-    let memory_info = memory::get_memory_info(&sys);
+    // CPU 温度：WMI 兕底查询冷启动可达百毫秒级，绝不能持 SYSTEM 锁执行
+    let cpu_temp = cpu::get_cpu_temperature();
+
+    // 网络速率（独立基准，内部自行枚举网卡）
+    let network_stats = network::get_network_stats();
 
     RealtimeStats {
-        cpu_usage: cpu::get_cpu_usage(&sys),
-        cpu_temp: cpu::get_cpu_temperature(&sys),
-        cpu_frequency: cpu::get_cpu_frequency(&sys),
-        gpu_usage: gpu::get_gpu_usage(),
-        gpu_temp: gpu::get_gpu_temperature(),
-        gpu_clock,
-        gpu_power,
-        vram_used,
-        vram_total,
-        memory_usage: memory::get_memory_usage(&sys),
+        cpu_usage,
+        cpu_temp,
+        cpu_frequency,
+        gpu_usage: gpu_rt.usage,
+        gpu_temp: gpu_rt.temperature,
+        gpu_clock: gpu_rt.core_clock,
+        gpu_power: gpu_rt.power,
+        vram_used: gpu_rt.vram_used,
+        vram_total: gpu_rt.vram_total,
+        memory_usage,
         memory_used: memory_info.used,
         memory_total: memory_info.total,
-        network_stats: network::get_network_stats(&sys),
+        network_stats,
         disk_read_rate: disk_rates.map(|(r, _)| r),
         disk_write_rate: disk_rates.map(|(_, w)| w),
         is_game_active,

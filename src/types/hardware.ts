@@ -61,6 +61,10 @@ export interface MemoryInfo {
   memory_type: string | null;
   /** 内存频率 (MHz) */
   frequency: number | null;
+  /** 提交内存已用 (MB)：所有进程申请的虚拟内存总量，泄露诊断的关键指标 */
+  commit_used: number | null;
+  /** 提交内存上限 (MB)（物理内存 + 页面文件），逼近上限时程序会分配失败 */
+  commit_limit: number | null;
 }
 
 /** 磁盘信息 */
@@ -222,6 +226,28 @@ export interface DisplayItems {
   gpu_power: boolean;
 }
 
+/** 内存释放结果 */
+export interface MemCleanResult {
+  /** 释放前可用内存 (MB) */
+  available_before_mb: number;
+  /** 释放后可用内存 (MB) */
+  available_after_mb: number;
+  /** 本次释放的内存 (MB，可能为负值) */
+  freed_mb: number;
+  /** 总耗时 (ms) */
+  duration_ms: number;
+  /** 待机列表是否清理成功 */
+  standby_purged: boolean;
+  /** 全局工作集修剪是否成功 */
+  working_sets_emptied: boolean;
+  /** 逐进程修剪的进程数 */
+  processes_trimmed: number;
+  /** 是否需要管理员权限才能完全生效 */
+  needs_admin: boolean;
+  /** 失败的具体原因（如系统拒绝的说明），为 null 表示无错误 */
+  error: string | null;
+}
+
 /** 监控设置 */
 export interface MonitorSettings {
   /** 是否启用游戏内监控 */
@@ -236,4 +262,8 @@ export interface MonitorSettings {
   opacity: number;
   /** 面板文字大小 (px, 10-20) */
   font_size: number;
+  /** 是否启用自动内存释放（默认关闭） */
+  auto_clean_enabled: boolean;
+  /** 自动释放触发阈值：可用内存低于该值 (MB) 时执行 */
+  auto_clean_threshold_mb: number;
 }

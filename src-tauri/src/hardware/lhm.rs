@@ -1,11 +1,11 @@
 //! LHM (LibreHardwareMonitor) 桥接模块
-//! 
+//!
 //! 管理 lhm-bridge 子进程的生命周期：
-//! - 懒启动：首次需要 CPU 温度时才拉起 bridge 子进程
+//! - 启动：应用启动时拉起 bridge 子进程；意外退出后带 60 秒退避自动重启
 //! - bridge 持续输出 JSON Lines 温度流（每 1 秒一行），本模块后台线程解析缓存
 //! - 若 PawnIO 驱动未安装，bridge 输出错误标记退出，本模块标记 driver_missing，
 //!   上层回退到 WMI / N/A
-//! 
+//!
 //! 协议（JSON Lines over stdout）：
 //!   {"cpu_temp":55.2,"gpu_temp":63.4,"mb_temp":42.0,"timestamp":1723000000000}
 //!   错误: {"error":"PAWNIO_NOT_INSTALLED"}  + exit code 2
@@ -21,6 +21,10 @@ use std::time::{Duration, Instant};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
 use tauri::Manager;
+
+/// bridge 意外退出后的重启退避间隔：
+/// 若环境性故障（驱动被卸载等）导致拉起即崩，退避可避免进程风暴
+const RESPAWN_BACKOFF: Duration = Duration::from_secs(60);
 
 /// bridge 输出的温度快照（与 C# 端字段对应）
 #[derive(Debug, Clone, Deserialize)]
@@ -45,8 +49,10 @@ struct LhmState {
     last_update: Instant,
     /// PawnIO 驱动是否未安装（决定上层是否回退 WMI）
     driver_missing: bool,
-    /// 是否已尝试启动（避免重复拉起失败的进程）
-    started: bool,
+    /// 已解析的 bridge 可执行文件路径（None 表示找不到 bridge，不再尝试）
+    path: Option<PathBuf>,
+    /// bridge 最近一次退出的时间（None 表示运行中/从未启动）
+    last_exit: Option<Instant>,
 }
 
 impl LhmState {
@@ -56,7 +62,8 @@ impl LhmState {
             snapshot: None,
             last_update: Instant::now() - Duration::from_secs(60),
             driver_missing: false,
-            started: false,
+            path: None,
+            last_exit: None,
         }
     }
 }
@@ -88,16 +95,9 @@ fn find_bridge_path(app: &tauri::AppHandle) -> Option<PathBuf> {
     None
 }
 
-/// 启动 bridge 子进程（幂等，只启动一次）
-pub fn ensure_bridge(app: &tauri::AppHandle) {
-    let mut state = LHM_STATE.lock().unwrap();
-    if state.started {
-        return;
-    }
-    state.started = true;
-
-    let Some(path) = find_bridge_path(app) else {
-        // bridge 未打包，标记不可用（上层回退 WMI）
+/// 拉起 bridge 子进程并启动读取线程；失败时记录 last_exit 以触发退避
+fn try_spawn(state: &mut LhmState) {
+    let Some(path) = state.path.clone() else {
         return;
     };
 
@@ -105,11 +105,13 @@ pub fn ensure_bridge(app: &tauri::AppHandle) {
         .stdin(Stdio::piped()) // 保持 stdin 打开，父进程退出时 bridge 检测到 EOF 自行退出
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        // 隐藏子进程控制台窗口：bridge 是控制台子系统程序，
-        // GUI 父进程（NanoStat）启动它时默认会新建 cmd 窗口，这里用 CREATE_NO_WINDOW 阻止
+        // 隐藏子进程控制台窗口：bridge 是控制台子系统程序，GUI 父进程启动它时
+        // 默认会新建 cmd 窗口，这里用 CREATE_NO_WINDOW 阻止
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
         .spawn()
     else {
+        // 拉起失败：记录时间触发退避，避免每次温度读取都重试
+        state.last_exit = Some(Instant::now());
         return;
     };
 
@@ -117,11 +119,13 @@ pub fn ensure_bridge(app: &tauri::AppHandle) {
         Some(s) => s,
         None => {
             let _ = child.kill();
+            state.last_exit = Some(Instant::now());
             return;
         }
     };
 
     state.child = Some(child);
+    state.last_exit = None;
 
     // 后台线程持续读取并解析 JSON Lines
     std::thread::spawn(move || {
@@ -138,63 +142,83 @@ pub fn ensure_bridge(app: &tauri::AppHandle) {
                 continue;
             };
 
-            // 错误标记：PawnIO 未安装
+            // 错误标记：PawnIO 未安装（环境性故障，bridge 会自行退出且不应重启）
             if snap.error.as_deref() == Some("PAWNIO_NOT_INSTALLED") {
-                let mut state = LHM_STATE.lock().unwrap();
+                let mut state = LHM_STATE.lock().unwrap_or_else(|e| e.into_inner());
                 state.driver_missing = true;
                 state.snapshot = None;
                 continue;
             }
 
             // 更新缓存
-            let mut state = LHM_STATE.lock().unwrap();
+            let mut state = LHM_STATE.lock().unwrap_or_else(|e| e.into_inner());
             state.snapshot = Some(snap);
             state.last_update = Instant::now();
         }
-        // stdout 关闭 = bridge 退出
-        let mut state = LHM_STATE.lock().unwrap();
-        state.child = None;
+        // stdout 关闭 = bridge 退出：
+        // 先 wait 回收子进程句柄（避免句柄泄漏），再记录退出时间供重启退避判断
+        let mut state = LHM_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(mut child) = state.child.take() {
+            let _ = child.wait();
+        }
+        state.last_exit = Some(Instant::now());
     });
+}
+
+/// 启动 bridge 子进程（应用启动时调用一次；后续崩溃重启由读取路径按退避触发）
+pub fn ensure_bridge(app: &tauri::AppHandle) {
+    let mut state = LHM_STATE.lock().unwrap_or_else(|e| e.into_inner());
+    // 解析并缓存 bridge 路径；找不到则标记不可用（上层回退 WMI），此后不再尝试
+    state.path = find_bridge_path(app);
+    try_spawn(&mut state);
 }
 
 /// PawnIO 驱动是否未安装（供 UI 提示用）
 pub fn is_driver_missing() -> bool {
-    LHM_STATE.lock().unwrap().driver_missing
+    LHM_STATE.lock().unwrap_or_else(|e| e.into_inner()).driver_missing
+}
+
+/// 读取温度快照的公共路径：处理 bridge 缺失/过期/自动重启，再按字段取值
+fn read_temp(selector: impl Fn(&TempSnapshot) -> Option<f32>) -> Option<f32> {
+    let mut state = LHM_STATE.lock().unwrap_or_else(|e| e.into_inner());
+    if state.driver_missing {
+        return None;
+    }
+
+    // bridge 进程不在（启动失败或意外退出）：带退避自动重启。
+    // 注意 spawn 持锁执行但耗时仅毫秒级，不会阻塞轮询
+    if state.child.is_none() {
+        let backed_off = state
+            .last_exit
+            .map(|exited_at| exited_at.elapsed() < RESPAWN_BACKOFF)
+            .unwrap_or(false);
+        if !backed_off && state.path.is_some() {
+            try_spawn(&mut state);
+        }
+        if state.child.is_none() {
+            return None;
+        }
+    }
+
+    // 数据超过 3 秒视为过期（bridge 每 1 秒输出一行）
+    if state.last_update.elapsed() > Duration::from_secs(3) {
+        return None;
+    }
+    state.snapshot.as_ref().and_then(selector)
 }
 
 /// 获取 CPU 温度（来自 LHM），数据超过 3 秒视为过期返回 None
 pub fn get_cpu_temp() -> Option<f32> {
-    let state = LHM_STATE.lock().unwrap();
-    if state.driver_missing || state.child.is_none() {
-        return None;
-    }
-    if state.last_update.elapsed() > Duration::from_secs(3) {
-        return None;
-    }
-    state.snapshot.as_ref()?.cpu_temp
+    read_temp(|snap| snap.cpu_temp)
 }
 
 /// 获取 GPU 温度（来自 LHM，NVML 不可用时的补充数据源）
 pub fn get_gpu_temp() -> Option<f32> {
-    let state = LHM_STATE.lock().unwrap();
-    if state.driver_missing || state.child.is_none() {
-        return None;
-    }
-    if state.last_update.elapsed() > Duration::from_secs(3) {
-        return None;
-    }
-    state.snapshot.as_ref()?.gpu_temp
+    read_temp(|snap| snap.gpu_temp)
 }
 
 /// 获取主板温度（预留能力，供后续 UI 扩展展示）
 #[allow(dead_code)]
 pub fn get_mb_temp() -> Option<f32> {
-    let state = LHM_STATE.lock().unwrap();
-    if state.driver_missing || state.child.is_none() {
-        return None;
-    }
-    if state.last_update.elapsed() > Duration::from_secs(3) {
-        return None;
-    }
-    state.snapshot.as_ref()?.mb_temp
+    read_temp(|snap| snap.mb_temp)
 }

@@ -102,7 +102,7 @@ export function UpdateButton({ variant = 'full', autoCheck = true }: UpdateButto
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.15 }}
-              className="fixed top-16 right-6 z-[100] px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg"
+              className="fixed top-16 right-6 z-[100] px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg backdrop-blur-xl"
               style={{ backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}
             >
               {toast}

@@ -6,6 +6,7 @@
 import { useHardwareData } from '../hooks/useHardwareData';
 import { HardwareOverviewSection } from '../components/hardware/HardwareOverviewSection';
 import { CpuCard, GpuCard, MemoryCard, DiskCard, NetworkCard } from '../components/hardware';
+import { MemoryReleaseButton } from '../components/MemoryReleaseButton';
 import { Clock, RefreshCw } from 'lucide-react';
 
 export function HomePage() {
@@ -52,9 +53,11 @@ export function HomePage() {
             <Clock className="w-4 h-4" />
             <span>{currentTime}</span>
           </div>
+          {/* 一键释放内存：操作入口集中在工具栏，信息卡片只负责展示 */}
+          <MemoryReleaseButton />
           <button
             onClick={refresh}
-            className="flex items-center gap-2 rounded-lg transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-secondary)] bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+            className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-secondary)] bg-[var(--color-bg-input)] border border-[var(--color-border)]"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             刷新
@@ -70,17 +73,23 @@ export function HomePage() {
       )}
 
       {/* 主内容区域 */}
-      <div className="flex-1 overflow-auto p-4 px-5">
-        <div className="grid grid-cols-[300px_1fr] gap-4">
+      <div className="flex-1 overflow-auto p-3 px-4">
+        {/* 外层：左概览 + 右详情两列等高（minHeight 100% + 行拉伸）；
+            内容超出视口时 min-content 兑底并滚动，设备数量变化不会破坏布局 */}
+        <div className="grid grid-cols-[280px_1fr] gap-3" style={{ minHeight: '100%' }}>
           {/* 左侧：硬件概览 */}
           <div>
             <HardwareOverviewSection data={overview} />
           </div>
 
-          {/* 右侧：详细信息卡片 */}
-          <div>
-            {/* CPU 和 GPU 卡片 */}
-            <div className="grid grid-cols-2 gap-4 mb-4">
+          {/* 右侧：详细信息卡片列（三行：CPU/GPU、内存/磁盘均分剩余高度，网络整行自适应；
+              min-content 兑底保证小窗口/多设备时不挤压内容，超出则滚动） */}
+          <div
+            className="grid gap-3"
+            style={{ gridTemplateRows: 'minmax(min-content, 1fr) minmax(min-content, 1fr) auto' }}
+          >
+            {/* 行 1：CPU 和 GPU 卡片（等高） */}
+            <div className="grid grid-cols-2 gap-3">
               {overview ? (
                 <>
                   <CpuCard cpu={liveCpu!} usageHistory={cpuHistory} />
@@ -88,18 +97,18 @@ export function HomePage() {
                 </>
               ) : (
                 <>
-                  <div className="card p-6 animate-pulse">
+                  <div className="card p-5 animate-pulse">
                     <div className="h-48 bg-gray-700/50 rounded-lg"></div>
                   </div>
-                  <div className="card p-6 animate-pulse">
+                  <div className="card p-5 animate-pulse">
                     <div className="h-48 bg-gray-700/50 rounded-lg"></div>
                   </div>
                 </>
               )}
             </div>
 
-            {/* 内存、磁盘卡片 */}
-            <div className="grid grid-cols-2 gap-3.5 mb-3.5">
+            {/* 行 2：内存、磁盘卡片（等高） */}
+            <div className="grid grid-cols-2 gap-3">
               {overview ? (
                 <>
                   <MemoryCard memory={overview.memory} />
@@ -107,21 +116,21 @@ export function HomePage() {
                 </>
               ) : (
                 <>
-                  <div className="card p-6 animate-pulse">
+                  <div className="card p-5 animate-pulse">
                     <div className="h-40 bg-gray-700/50 rounded-lg"></div>
                   </div>
-                  <div className="card p-6 animate-pulse">
+                  <div className="card p-5 animate-pulse">
                     <div className="h-40 bg-gray-700/50 rounded-lg"></div>
                   </div>
                 </>
               )}
             </div>
 
-            {/* 网络卡片 - 右侧整行 */}
+            {/* 行 3：网络卡片 - 整行 */}
             {overview ? (
               <NetworkCard network={overview.network} />
             ) : (
-              <div className="card p-6 animate-pulse">
+              <div className="card p-5 animate-pulse">
                 <div className="h-40 bg-gray-700/50 rounded-lg"></div>
               </div>
             )}

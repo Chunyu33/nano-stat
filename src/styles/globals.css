@@ -1,35 +1,48 @@
-/* 全局样式 - NanoStat 硬件监控应用 */
+/* 全局样式 - NanoStat 硬件监控应用（液态玻璃主题） */
 @import "tailwindcss";
 
 /* 自定义 CSS 变量 - 深色主题（默认） */
+/* 玻璃体系：面板是半透明玻璃（背景模糊 + 高光描边），窗口本身开启亚克力效果，
+   桌面壁纸经系统模糊后透出，形成"液态"观感 */
 :root, [data-theme="dark"] {
   /* 主色调 - 翠绿科技风 */
   --color-primary: #10b981;
   --color-primary-dark: #059669;
   --color-primary-light: #34d399;
-  
-  /* 背景色 */
-  --color-bg-main: #0f1419;
-  --color-bg-sidebar: #0a0e14;
-  --color-bg-card: #1a2332;
-  --color-bg-card-hover: #1e2a3d;
-  --color-bg-input: #0f1419;
+
+  /* 背景色：半透明着色层，透出亚克力模糊后的桌面 */
+  --color-bg-main: rgba(10, 14, 20, 0.45);
+  --color-bg-sidebar: rgba(8, 12, 18, 0.50);
+  /* 玻璃面板底色 */
+  --color-bg-card: rgba(36, 49, 71, 0.45);
+  --color-bg-card-hover: rgba(44, 58, 82, 0.55);
+  /* 玻璃面板内的子区块：白色微透明叠加，自带"嵌套玻璃"感 */
+  --color-bg-input: rgba(255, 255, 255, 0.08);
   --color-card-glow: rgba(16, 185, 129, 0.18);
-  
-  /* 边框色 */
-  --color-border: #2d3748;
-  --color-border-light: #4a5568;
-  
+
+  /* 玻璃描边：白色微透 + 顶部高光 */
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-light: rgba(255, 255, 255, 0.24);
+  --glass-highlight: rgba(255, 255, 255, 0.20);
+  /* 玻璃投影：大而柔和，制造悬浮感 */
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+
   /* 文字色 */
   --color-text-primary: #f7fafc;
   --color-text-secondary: #a0aec0;
-  --color-text-muted: #718096;
-  
+  --color-text-muted: #8b98ab;
+
   /* 状态色 */
   --color-success: #10b981;
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
   --color-info: #3b82f6;
+
+  /* 彩色光晕：暗色下提高不透明度，避免玻璃背景发黑发闷 */
+  --glow-1: rgba(16, 185, 129, 0.20);
+  --glow-2: rgba(59, 130, 246, 0.16);
+  --glow-3: rgba(168, 85, 247, 0.15);
+  --glow-4: rgba(236, 72, 153, 0.10);
 }
 
 /* 亮色主题 */
@@ -38,29 +51,39 @@
   --color-primary: #059669;
   --color-primary-dark: #047857;
   --color-primary-light: #10b981;
-  
-  /* 背景色 */
-  --color-bg-main: #f8fafc;
-  --color-bg-sidebar: #f1f5f9;
-  --color-bg-card: #ffffff;
-  --color-bg-card-hover: #f8fafc;
-  --color-bg-input: #e2e8f0;
+
+  /* 背景色：半透明着色层 */
+  --color-bg-main: rgba(241, 245, 249, 0.40);
+  --color-bg-sidebar: rgba(248, 250, 252, 0.50);
+  /* 玻璃面板底色 */
+  --color-bg-card: rgba(255, 255, 255, 0.52);
+  --color-bg-card-hover: rgba(255, 255, 255, 0.68);
+  /* 面板内子区块 */
+  --color-bg-input: rgba(255, 255, 255, 0.50);
   --color-card-glow: rgba(5, 150, 105, 0.16);
-  
-  /* 边框色 */
-  --color-border: #cbd5e1;
-  --color-border-light: #94a3b8;
-  
+
+  /* 玻璃描边 */
+  --color-border: rgba(255, 255, 255, 0.55);
+  --color-border-light: rgba(255, 255, 255, 0.85);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.12);
+
   /* 文字色 */
   --color-text-primary: #1e293b;
   --color-text-secondary: #475569;
   --color-text-muted: #64748b;
-  
+
   /* 状态色 */
   --color-success: #059669;
   --color-warning: #d97706;
   --color-danger: #dc2626;
   --color-info: #2563eb;
+
+  /* 彩色光晕：亮色下低不透明度，保持通透 */
+  --glow-1: rgba(16, 185, 129, 0.12);
+  --glow-2: rgba(59, 130, 246, 0.10);
+  --glow-3: rgba(168, 85, 247, 0.09);
+  --glow-4: rgba(236, 72, 153, 0.06);
 }
 
 /* 基础样式重置 */
@@ -75,32 +98,32 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* body 必须透明：让窗口的亚克力效果把模糊的桌面透进来 */
 body {
   font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
-  background-color: var(--color-bg-main);
+  background-color: transparent;
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* 自定义滚动条 */
+/* 自定义滚动条（玻璃感：半透明滑轨） */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-main);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-border-light);
+  background: rgba(148, 163, 184, 0.6);
 }
 
 /* 窗口拖拽区域 */
@@ -112,20 +135,78 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* 卡片通用样式 */
+/* 内容主区着色层：半透明底 + 自身模糊。
+   即使系统亚克力效果不可用，也能靠这层 backdrop-filter 模糊桌面，
+   保证任何环境下都有"玻璃透出模糊背景"的效果 */
+.app-tint {
+  background-color: var(--color-bg-main);
+  backdrop-filter: blur(28px) saturate(140%);
+}
+
+/* 彩色光晕背景：玻璃需要"有东西可折射"才成立，
+   大色块低透明度径向渐变缓慢漂移（GPU 合成，不影响刷新率采集） */
+.app-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(600px 400px at 12% 8%, var(--glow-1), transparent 70%),
+    radial-gradient(700px 500px at 88% 18%, var(--glow-2), transparent 70%),
+    radial-gradient(640px 460px at 22% 88%, var(--glow-3), transparent 70%),
+    radial-gradient(520px 380px at 78% 82%, var(--glow-4), transparent 70%);
+  animation: glow-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes glow-drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-2%, 1.5%, 0) scale(1.05); }
+  100% { transform: translate3d(2%, -1.5%, 0) scale(1); }
+}
+
+/* 尊重系统"减弱动态效果"设置 */
+@media (prefers-reduced-motion: reduce) {
+  .app-glow {
+    animation: none;
+  }
+}
+
+/* 卡片通用样式：液态玻璃面板
+   - backdrop-filter 模糊其身后的光晕与亚克力桌面（真折射）
+   - 顶部 inset 高光模拟玻璃上沿反光
+   - 柔和大投影制造悬浮感 */
 .card {
   background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
-  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.45), 0 2px 6px -4px rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .card:hover {
   background-color: var(--color-bg-card-hover);
-  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
-  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03), 0 0 18px 0 var(--color-card-glow);
-  transform: translateY(-1px);
+  border-color: var(--color-border-light);
+}
+
+/* 玻璃内子区块（旧 bg-input 元素）：跟随令牌自动变成微透明玻璃嵌套 */
+
+/* 弹窗专用玻璃面板：比卡片更强调顶部白色渐变光泽（暗色下主要靠这层"烟熏玻璃"反光），
+   折射 + 高光 + 深投影一体；内容层用 Glass 的组件直接套这个类 */
+.glass-panel {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 40%, transparent 100%),
+    var(--color-bg-card);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+/* 玻璃内嵌子区块的顶部微高光：所有使用 bg-input 令牌的元素统一获得
+   "玻璃上沿反光"，不再依赖逐个组件加内联样式 */
+.bg-\[var\(--color-bg-input\)\] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* 文字截断 */
@@ -141,6 +222,64 @@ body {
 .chart-container {
   width: 100%;
   height: 100%;
+}
+
+/* 指标数值：等宽数字宽度一致，刷新时数值不跳动（桌面工具的读数习惯） */
+.metric-num {
+  font-variant-numeric: tabular-nums;
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+}
+
+/* 侧边栏导航项：胶囊玻璃；状态色集中在 CSS，避免内联样式盖掉 hover */
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-item:hover {
+  background-color: var(--color-bg-input);
+  color: var(--color-text-primary);
+}
+
+.nav-item.active {
+  background-color: var(--color-card-glow);
+  border-color: var(--color-border-light);
+  color: var(--color-primary);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+/* 侧边栏退出按钮：常规为玻璃胶囊，hover/确认态转红色警示；
+   收起时由内联样式覆写为圆形 */
+.nav-exit {
+  width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-input);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.nav-exit:hover {
+  border-color: rgba(239, 68, 68, 0.5);
+  background-color: rgba(239, 68, 68, 0.08);
+  color: var(--color-danger);
 }
 
 /* 进度条动画 */

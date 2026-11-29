@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- **One-click / automatic memory release** — clear the system cache and reclaim memory held by
+  idle apps from the toolbar when RAM fills up after long gaming sessions; optionally automated
+  with a free-memory threshold (off by default).
+- **Liquid-glass UI refresh** — system acrylic window with translucent glass panels over drifting
+  colorful glows (both themes); hardware cards become compact metric rows with mini trend charts
+  for double the information density; the sidebar becomes a floating glass dock with the theme
+  toggle and collapse control moved to the title bar; quitting the app asks for confirmation.
+- **Committed-memory metric** — the memory card now shows the total virtual memory reserved by
+  all processes against its limit (hover for details); steady growth across match sessions
+  signals a leaking game.
+
+### Fixed
+
+- A batch of backend issues: FPS smart fallback never taking effect (0 FPS on frame-less
+  foreground apps), memory release trimming system processes, and cache cleanup causing
+  system-wide stutter when running elevated.
+
 ## [1.2.0] - 2026-08-11
 
 ### Added

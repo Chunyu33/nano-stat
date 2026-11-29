@@ -38,64 +38,58 @@ export function NetworkCard({ network }: NetworkCardProps) {
   const totalTxRate = network.interfaces.reduce((sum, iface) => sum + iface.tx_rate, 0);
 
   return (
-    <div className="card" style={{ padding: '16px', minHeight: '200px' }}>
+    <div className="card p-3">
       {/* 标题 + 总流量同一行 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-        <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center">
-          <Wifi className="w-4 h-4 text-blue-400" />
+      <div className="flex items-center gap-2.5 mb-2.5">
+        <div className="w-7 h-7 rounded-md bg-blue-500/15 flex items-center justify-center">
+          <Wifi className="w-3.5 h-3.5 text-blue-400" />
         </div>
-        <div style={{ minWidth: 0 }}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>网络</h3>
-          <p className="text-xs text-gray-500">{network.interfaces.length} 个接口</p>
+        <div className="min-w-0">
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">网络</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">{network.interfaces.length} 个接口</p>
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '12px' }}>
-          <div className="bg-[var(--color-bg-input)] rounded-lg" style={{ padding: '6px 10px', minWidth: '120px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-              <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span className="text-xs text-gray-400">下载</span>
+        {/* 总速率：紧凑数字块，数值等宽 */}
+        <div className="ml-auto flex gap-2">
+          <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+              <span className="text-[10px] text-[var(--color-text-muted)]">下载</span>
             </div>
-            <p className="text-xs font-semibold text-green-400">{formatRate(totalRxRate)}</p>
-            <p className="text-[10px] text-gray-500">总计: {formatBytes(totalRx)}</p>
+            <p className="metric-num text-[12px] font-semibold text-green-400">{formatRate(totalRxRate)}</p>
+            <p className="text-[10px] text-[var(--color-text-muted)]">总计: {formatBytes(totalRx)}</p>
           </div>
-          <div className="bg-[var(--color-bg-input)] rounded-lg" style={{ padding: '6px 10px', minWidth: '120px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-              <div className="w-2 h-2 rounded-full bg-blue-500" />
-              <span className="text-xs text-gray-400">上传</span>
+          <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+              <span className="text-[10px] text-[var(--color-text-muted)]">上传</span>
             </div>
-            <p className="text-xs font-semibold text-blue-400">{formatRate(totalTxRate)}</p>
-            <p className="text-[10px] text-gray-500">总计: {formatBytes(totalTx)}</p>
+            <p className="metric-num text-[12px] font-semibold text-blue-400">{formatRate(totalTxRate)}</p>
+            <p className="text-[10px] text-[var(--color-text-muted)]">总计: {formatBytes(totalTx)}</p>
           </div>
         </div>
       </div>
 
       {/* 网络接口列表 - 固定高度可滚动 */}
       {network.interfaces.length > 0 && (
-        <div 
-          style={{ 
-            maxHeight: '140px', 
-            overflowY: 'auto', 
-            overflowX: 'hidden'
-          }}
-          className="scrollbar-thin"
+        <div
+          className="overflow-y-auto overflow-x-hidden"
+          style={{ maxHeight: '140px' }}
         >
           {network.interfaces.map((iface, index) => (
-            <div 
-              key={index} 
-              className="bg-[var(--color-bg-input)] rounded-lg" 
-              style={{ padding: '6px 10px', marginBottom: index < network.interfaces.length - 1 ? '6px' : 0 }}
+            <div
+              key={index}
+              className="bg-[var(--color-bg-input)] rounded-md px-2 py-1 flex items-center justify-between"
+              style={{ marginBottom: index < network.interfaces.length - 1 ? '4px' : 0 }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span 
-                  className="text-xs text-gray-400 truncate" 
-                  style={{ minWidth: '80px', flexShrink: 0 }} 
-                  title={iface.name}
-                >
-                  {iface.name}
-                </span>
-                <div className="flex text-xs" style={{ width: '140px', justifyContent: 'flex-end' }}>
-                  <span className="text-green-400 font-medium" style={{ width: '70px', textAlign: 'right' }}>↓{formatRate(iface.rx_rate)}</span>
-                  <span className="text-blue-400 font-medium" style={{ width: '70px', textAlign: 'right' }}>↑{formatRate(iface.tx_rate)}</span>
-                </div>
+              <span
+                className="text-[11px] text-[var(--color-text-muted)] truncate min-w-[80px] flex-shrink-0"
+                title={iface.name}
+              >
+                {iface.name}
+              </span>
+              <div className="flex text-[11px] w-[140px] justify-end">
+                <span className="metric-num text-green-400 font-medium w-[70px] text-right">↓{formatRate(iface.rx_rate)}</span>
+                <span className="metric-num text-blue-400 font-medium w-[70px] text-right">↑{formatRate(iface.tx_rate)}</span>
               </div>
             </div>
           ))}

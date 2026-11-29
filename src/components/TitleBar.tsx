@@ -4,19 +4,38 @@
  */
 
 import { useState } from 'react';
-import { Minus, Square, X, Settings } from 'lucide-react';
+import { Minus, Square, X, Settings, PanelLeftClose, PanelLeftOpen, Sun, Moon, Laptop } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { UpdateButton } from './UpdateButton';
+import { useTheme, type ThemeMode } from '../hooks/useTheme';
 
 interface TitleBarProps {
   /** 打开设置弹窗的回调 */
   onOpenSettings: () => void;
   /** 当前页面标题 */
   title: string;
+  /** 侧边栏是否收起（控制折叠按钮图标） */
+  sidebarCollapsed: boolean;
+  /** 折叠/展开侧边栏回调 */
+  onToggleSidebar: () => void;
 }
 
-export function TitleBar({ onOpenSettings, title }: TitleBarProps) {
+export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSidebar }: TitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
+  // 主题：标题栏图标按钮循环切换（设置弹窗内的主题区块已移除）
+  const { theme, setTheme } = useTheme();
+
+  // 循环顺序：深色 -> 浅色 -> 跟随系统 -> 深色
+  const themeCycle: ThemeMode[] = ['dark', 'light', 'system'];
+  const themeLabels: Record<ThemeMode, string> = { dark: '深色', light: '浅色', system: '跟随系统' };
+  const handleCycleTheme = () => {
+    const next = themeCycle[(themeCycle.indexOf(theme) + 1) % themeCycle.length];
+    setTheme(next);
+  };
+
+  // 当前主题对应的图标与提示文案
+  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Laptop;
+  const themeTitle = `主题：${themeLabels[theme]}（点击切换）`;
 
   // 最小化窗口
   const handleMinimize = async () => {
@@ -59,18 +78,27 @@ export function TitleBar({ onOpenSettings, title }: TitleBarProps) {
     <header 
       className="drag-region h-10 flex items-center justify-between px-4"
       style={{ 
+        // 标题栏玻璃：半透明底 + 自身模糊，与侧栏一致的材质语言
         backgroundColor: 'var(--color-bg-sidebar)', 
+        backdropFilter: 'blur(20px) saturate(150%)',
         borderBottom: '1px solid var(--color-border)',
         transition: 'background-color 0.3s ease',
         paddingRight: '0'
       }}
     >
-      {/* 左侧 Logo 和标题 */}
-      <div className="flex items-center gap-3" style={{ marginLeft: '8px' }}>
-        <div className="flex items-center gap-2">
-          <img src="/icons/32x32.png" alt="NanoStat" className="w-6 h-6" />
-          <span className="text-sm font-semibold text-emerald-400">NanoStat</span>
-        </div>
+      {/* 左侧：侧栏折叠/展开按钮（Logo 已移至侧栏品牌区，标题栏不再重复展示） */}
+      <div className="flex items-center" style={{ marginLeft: '8px' }}>
+        <button
+          onClick={onToggleSidebar}
+          className="no-drag w-8 h-8 flex items-center justify-center rounded-md text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
+          title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="w-4 h-4" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" />
+          )}
+        </button>
       </div>
 
       {/* 中间标题 */}
@@ -80,6 +108,15 @@ export function TitleBar({ onOpenSettings, title }: TitleBarProps) {
 
       {/* 右侧按钮 */}
       <div className="flex items-center gap-0 h-full no-drag">
+        {/* 主题切换：单击在深色/浅色/跟随系统间循环 */}
+        <button
+          onClick={handleCycleTheme}
+          className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
+          title={themeTitle}
+        >
+          <ThemeIcon className="w-4 h-4" />
+        </button>
+
         {/* 检查更新按钮（自包含组件：点击检查更新 / 便携版弹下载渠道；自动检查由 App 静默实例负责） */}
         <UpdateButton variant="icon" autoCheck={false} />
 

@@ -33,7 +33,7 @@ export function Checkbox({ checked, onChange, label, size = 18, disabled = false
         className="sr-only"
       />
       <span
-        className="flex items-center justify-center rounded transition-all duration-150"
+        className="flex items-center justify-center rounded-md transition-all duration-150"
         style={{
           width: size,
           height: size,

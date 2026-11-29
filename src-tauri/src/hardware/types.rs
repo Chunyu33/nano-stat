@@ -93,6 +93,11 @@ pub struct MemoryInfo {
     pub memory_type: Option<String>,
     /// 内存频率 (MHz)
     pub frequency: Option<u32>,
+    /// 提交内存已用 (MB)：所有进程申请的虚拟内存总量，泄露诊断的关键指标；
+    /// API 失败时为 None
+    pub commit_used: Option<u64>,
+    /// 提交内存上限 (MB)（物理内存 + 页面文件），逼近上限时程序会分配失败
+    pub commit_limit: Option<u64>,
 }
 
 /// 磁盘信息
@@ -207,6 +212,17 @@ pub struct MonitorSettings {
     pub opacity: u8,
     /// 面板文字大小 (px, 10-20)
     pub font_size: u8,
+    /// 是否启用自动内存释放（默认关闭：清缓存会有一瞬磁盘回读，交给用户决定）
+    #[serde(default)]
+    pub auto_clean_enabled: bool,
+    /// 自动释放触发阈值：可用内存低于该值 (MB) 时执行（默认 2048）
+    #[serde(default = "default_auto_clean_threshold")]
+    pub auto_clean_threshold_mb: u64,
+}
+
+/// 自动释放阈值的默认值（serde 只支持函数指针，不能内联写 2048）
+fn default_auto_clean_threshold() -> u64 {
+    2048
 }
 
 /// 监控面板位置
@@ -303,6 +319,31 @@ impl Default for MonitorSettings {
             refresh_interval: 1000,
             opacity: 80,
             font_size: 12,
+            auto_clean_enabled: false,
+            auto_clean_threshold_mb: 2048,
         }
     }
+}
+
+/// 内存释放结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MemCleanResult {
+    /// 释放前可用内存 (MB)
+    pub available_before_mb: u64,
+    /// 释放后可用内存 (MB)
+    pub available_after_mb: u64,
+    /// 本次释放的内存 (MB，可为负：其他程序在测量期间分配了内存)
+    pub freed_mb: i64,
+    /// 总耗时 (ms)
+    pub duration_ms: u64,
+    /// 待机列表是否清理成功（false 通常是未以管理员运行）
+    pub standby_purged: bool,
+    /// 全局工作集修剪是否成功（管理员特权生效时）
+    pub working_sets_emptied: bool,
+    /// 逐进程修剪的进程数（回退路径）
+    pub processes_trimmed: u32,
+    /// 是否需要管理员权限才能完全生效（UI 据此提示）
+    pub needs_admin: bool,
+    /// 失败的具体原因（如系统拒绝的 NTSTATUS 说明），供 UI 展示而非只给布尔
+    pub error: Option<String>,
 }

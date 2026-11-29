@@ -48,13 +48,23 @@ pub fn get_hardware_overview() -> HardwareOverview {
 
 /// 获取实时监控数据（用于游戏内监控面板）
 pub fn get_realtime_stats() -> RealtimeStats {
-    let mut sys = SYSTEM.lock().unwrap();
-    
-    // 实时监控只关心 CPU、内存的使用率，避免 refresh_all 的全量开销
-    // （磁盘、进程等静态数据由 get_hardware_overview 负责）
-    sys.refresh_cpu_usage();
-    sys.refresh_memory();
-    
+    // 步骤 1：锁内只做 sysinfo 刷新与取值快照（毫秒级），
+    // 避免与慢速查询（WMI/管道刷新/进程枚举）互相阻塞
+    let (cpu_usage, cpu_frequency, memory_info, memory_usage) = {
+        let mut sys = SYSTEM.lock().unwrap();
+        // 实时监控只关心 CPU、内存的使用率，避免 refresh_all 的全量开销
+        // （磁盘、进程等静态数据由 get_hardware_overview 负责）
+        sys.refresh_cpu_usage();
+        sys.refresh_memory();
+        (
+            cpu::get_cpu_usage(&sys),
+            cpu::get_cpu_frequency(&sys),
+            memory::get_memory_info(&sys),
+            memory::get_memory_usage(&sys),
+        )
+    };
+
+    // 步骤 2：锁外的独立/慢速查询
     // FPS 采集：始终按前台窗口进程统计（全屏游戏=游戏帧率，桌面=前台应用帧率），
     // 拿不到前台进程（如悬浮窗自身在前台）时才统计所有进程。
     // 避免混入 DWM 合成器与后台应用的 Present 事件导致数值偏高。
@@ -68,22 +78,26 @@ pub fn get_realtime_stats() -> RealtimeStats {
     // 磁盘读写速率（MB/s）
     let disk_rates = disk::get_disk_rates();
 
-    let memory_info = memory::get_memory_info(&sys);
+    // CPU 温度：WMI 兕底查询冷启动可达百毫秒级，绝不能持 SYSTEM 锁执行
+    let cpu_temp = cpu::get_cpu_temperature();
+
+    // 网络速率（独立基准，内部自行枚举网卡）
+    let network_stats = network::get_network_stats();
 
     RealtimeStats {
-        cpu_usage: cpu::get_cpu_usage(&sys),
-        cpu_temp: cpu::get_cpu_temperature(&sys),
-        cpu_frequency: cpu::get_cpu_frequency(&sys),
+        cpu_usage,
+        cpu_temp,
+        cpu_frequency,
         gpu_usage: gpu::get_gpu_usage(),
         gpu_temp: gpu::get_gpu_temperature(),
         gpu_clock,
         gpu_power,
         vram_used,
         vram_total,
-        memory_usage: memory::get_memory_usage(&sys),
+        memory_usage,
         memory_used: memory_info.used,
         memory_total: memory_info.total,
-        network_stats: network::get_network_stats(&sys),
+        network_stats,
         disk_read_rate: disk_rates.map(|(r, _)| r),
         disk_write_rate: disk_rates.map(|(_, w)| w),
         is_game_active,

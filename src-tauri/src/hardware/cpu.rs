@@ -22,9 +22,11 @@ struct TempCache {
 /// 温度缓存：查询成功 5 秒内复用；查询失败 60 秒后再重试
 static TEMP_CACHE: Lazy<Mutex<TempCache>> = Lazy::new(|| {
     Mutex::new(TempCache {
+        // 初始 timestamp 早于初始 retry_interval：让首次查询立即执行，
+        // 否则 LHM 不可用的机器上启动后前 ~50 秒 CPU 温度恒为 N/A
         timestamp: Instant::now() - Duration::from_secs(10),
         value: None,
-        retry_interval: Duration::from_secs(60),
+        retry_interval: Duration::from_secs(0),
     })
 });
 
@@ -62,7 +64,7 @@ pub fn get_cpu_info(sys: &System) -> CpuInfo {
         threads,
         frequency,
         usage,
-        temperature: get_cpu_temperature(sys),
+        temperature: get_cpu_temperature(),
         per_core_usage,
     }
 }
@@ -87,7 +89,7 @@ pub fn get_cpu_frequency(sys: &System) -> Option<u64> {
 /// 1. LHM (LibreHardwareMonitor) —— 需安装 PawnIO 驱动，最准确（含台式机 MSR）
 /// 2. WMI (MSAcpi_ThermalZoneTemperature) —— 无驱动依赖，部分笔记本/主板可读
 /// 3. None —— 均不可用时返回空（UI 显示 N/A）
-pub fn get_cpu_temperature(_sys: &System) -> Option<f32> {
+pub fn get_cpu_temperature() -> Option<f32> {
     // 1. 优先 LHM（驱动已安装时数据最可靠）
     if let Some(temp) = lhm::get_cpu_temp() {
         return Some(temp);

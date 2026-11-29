@@ -35,17 +35,26 @@ fn load_settings_from_file() -> MonitorSettings {
                 return settings;
             }
         }
+        // 走到这里说明读取或解析失败：把损坏文件改名保留为 .bak，
+        // 避免下次保存时被静默覆盖，用户至少能找回旧配置排查
+        let bak = path.with_extension("json.bak");
+        let _ = fs::rename(&path, &bak);
     }
     MonitorSettings::default()
 }
 
-/// 保存设置到文件
+/// 保存设置到文件（原子写：先写临时文件再改名替换，
+/// 进程崩溃/断电不会留下损坏的 JSON）
 fn save_settings_to_file(settings: &MonitorSettings) -> Result<(), String> {
     let path = get_config_path();
     let content = serde_json::to_string_pretty(settings)
         .map_err(|e| format!("Failed to serialize settings: {}", e))?;
-    fs::write(&path, content)
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, content)
         .map_err(|e| format!("Failed to write settings file: {}", e))?;
+    // std::fs::rename 在 Windows 上使用 MOVEFILE_REPLACE_EXISTING，可覆盖旧文件
+    fs::rename(&tmp, &path)
+        .map_err(|e| format!("Failed to replace settings file: {}", e))?;
     Ok(())
 }
 
@@ -89,18 +98,24 @@ fn auto_clean_tick() {
 
 /// 获取硬件概览信息
 /// 
-/// 返回完整的系统硬件信息，包括 CPU、GPU、内存、磁盘和网络
+/// 返回完整的系统硬件信息，包括 CPU、GPU、内存、磁盘和网络。
+/// 重采集命令必须异步 + 阻塞线程池执行：Tauri 2 同步 command 默认在
+/// 主线程运行，会占用 UI/事件线程（尤其 refresh_all 全量刷新时）
 #[tauri::command]
-fn get_hardware_overview() -> HardwareOverview {
-    hardware::get_hardware_overview()
+async fn get_hardware_overview() -> Result<HardwareOverview, String> {
+    tauri::async_runtime::spawn_blocking(hardware::get_hardware_overview)
+        .await
+        .map_err(|e| format!("硬件概览采集任务失败: {}", e))
 }
 
 /// 获取实时监控数据
 /// 
-/// 返回用于游戏内监控面板的实时数据
+/// 返回用于游戏内监控面板的实时数据；每秒轮询，异步化理由同上
 #[tauri::command]
-fn get_realtime_stats() -> RealtimeStats {
-    hardware::get_realtime_stats()
+async fn get_realtime_stats() -> Result<RealtimeStats, String> {
+    tauri::async_runtime::spawn_blocking(hardware::get_realtime_stats)
+        .await
+        .map_err(|e| format!("实时数据采集任务失败: {}", e))
 }
 
 /// 检查 LHM 温度采集所需的 PawnIO 驱动是否缺失（供 UI 提示引导安装）
@@ -149,15 +164,18 @@ async fn update_monitor_settings(
     app: tauri::AppHandle,
     settings: MonitorSettings,
 ) -> Result<(), String> {
-    let mut current = MONITOR_SETTINGS.lock()
-        .map_err(|e| format!("Failed to lock settings: {}", e))?;
-    *current = settings.clone();
-    
-    // 保存到文件
+    // 先落盘成功，再更新内存：保存失败时内存保持旧值，
+    // 避免"内存已是新值、文件还是旧值"的状态分裂（重启后设置回退）
     save_settings_to_file(&settings)?;
-    
+
+    // 锁只包内存赋值，不跨文件 I/O，避免阻塞读取设置的其他调用方
+    {
+        let mut current = MONITOR_SETTINGS.lock()
+            .map_err(|e| format!("Failed to lock settings: {}", e))?;
+        *current = settings.clone();
+    }
+
     // 通知悬浮窗口设置已变更（前端监听后更新显示）
-    drop(current);
     use tauri::Emitter;
     let _ = app.emit("settings-changed", &settings);
     

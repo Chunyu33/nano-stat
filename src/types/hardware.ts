@@ -222,6 +222,26 @@ export interface DisplayItems {
   gpu_power: boolean;
 }
 
+/** 内存释放结果 */
+export interface MemCleanResult {
+  /** 释放前可用内存 (MB) */
+  available_before_mb: number;
+  /** 释放后可用内存 (MB) */
+  available_after_mb: number;
+  /** 本次释放的内存 (MB，可能为负值) */
+  freed_mb: number;
+  /** 总耗时 (ms) */
+  duration_ms: number;
+  /** 待机列表是否清理成功 */
+  standby_purged: boolean;
+  /** 全局工作集修剪是否成功 */
+  working_sets_emptied: boolean;
+  /** 逐进程修剪的进程数 */
+  processes_trimmed: number;
+  /** 是否需要管理员权限才能完全生效 */
+  needs_admin: boolean;
+}
+
 /** 监控设置 */
 export interface MonitorSettings {
   /** 是否启用游戏内监控 */
@@ -236,4 +256,8 @@ export interface MonitorSettings {
   opacity: number;
   /** 面板文字大小 (px, 10-20) */
   font_size: number;
+  /** 是否启用自动内存释放（默认关闭） */
+  auto_clean_enabled: boolean;
+  /** 自动释放触发阈值：可用内存低于该值 (MB) 时执行 */
+  auto_clean_threshold_mb: number;
 }

@@ -17,26 +17,27 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 悬浮面板容器
-   注意：透明度只作用于背景（--panel-bg-alpha），文字指标始终不透明；
-   边框/阴影也跟随 alpha，透明度高时不会出现突兀的黑边 */
+/* 悬浮面板容器：无边框的深色玻璃效果，文字指标始终不透明 */
 .overlay-panel {
   width: 100%;
   height: auto;
   min-height: 0;
-  /* 背景 alpha 由前端根据设置注入，默认 0.95 */
-  background: rgba(20, 25, 32, var(--panel-bg-alpha, 0.95));
-  backdrop-filter: blur(10px);
-  /* 边框透明度与背景联动（乘 0.6 保持原有层次），透明面板不显黑边 */
-  border: 1px solid rgba(55, 65, 81, calc(var(--panel-bg-alpha, 0.95) * 0.6));
-  border-radius: 6px;
-  padding: 8px 14px;
+  /* 设置值控制整体透明度，玻璃底再降低一档，避免成为实色块 */
+  background: rgba(15, 23, 42, calc(var(--panel-bg-alpha, 0.8) * 0.72));
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  /* 不绘制边框，避免透明背景下出现线条 */
+  border: 0;
+  outline: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  padding: 5px 14px;
   color: #f7fafc !important;
   /* 文字大小由设置注入（--panel-font-size），label/value 用 em 跟随 */
   font-size: var(--panel-font-size, 12px);
-  line-height: 1.2;
-  /* 阴影随透明度减弱，避免透明时出现黑色边缘 */
-  box-shadow: 0 2px 8px rgba(0, 0, 0, calc(var(--panel-bg-alpha, 0.95) * 0.4));
+  line-height: 1.1;
+  /* 不绘制阴影，仅保留背景色与轻微模糊 */
+  box-shadow: none;
   white-space: nowrap;
   display: flex;
   align-items: center;
@@ -56,8 +57,8 @@ body {
   height: auto;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 0.35em;
-  padding: 8px 12px;
+  gap: 0.25em;
+  padding: 5px 12px;
 }
 
 /* 监控项 */

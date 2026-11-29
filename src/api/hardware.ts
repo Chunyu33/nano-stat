@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition } from '../types/hardware';
+import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult } from '../types/hardware';
 
 /**
  * 获取硬件概览信息
@@ -36,6 +36,14 @@ export async function isLhmDriverMissing(): Promise<boolean> {
  */
 export async function isPortable(): Promise<boolean> {
   return await invoke<boolean>('is_portable');
+}
+
+/**
+ * 一键释放内存（清理待机列表 + 修剪闲置进程工作集）
+ * @returns 释放结果（含释放量与是否需要管理员权限）
+ */
+export async function releaseMemory(): Promise<MemCleanResult> {
+  return await invoke<MemCleanResult>('release_memory');
 }
 
 /**

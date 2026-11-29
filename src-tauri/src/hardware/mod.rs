@@ -16,6 +16,7 @@ pub mod game;
 pub mod lhm;
 pub mod fps;
 pub mod display;
+pub mod memclean;
 pub mod types;
 
 use types::*;

@@ -6,6 +6,7 @@
 import { useHardwareData } from '../hooks/useHardwareData';
 import { HardwareOverviewSection } from '../components/hardware/HardwareOverviewSection';
 import { CpuCard, GpuCard, MemoryCard, DiskCard, NetworkCard } from '../components/hardware';
+import { MemoryReleaseButton } from '../components/MemoryReleaseButton';
 import { Clock, RefreshCw } from 'lucide-react';
 
 export function HomePage() {
@@ -52,6 +53,8 @@ export function HomePage() {
             <Clock className="w-4 h-4" />
             <span>{currentTime}</span>
           </div>
+          {/* 一键释放内存：操作入口集中在工具栏，信息卡片只负责展示 */}
+          <MemoryReleaseButton />
           <button
             onClick={refresh}
             className="flex items-center gap-2 rounded-lg transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-secondary)] bg-[var(--color-bg-input)] border border-[var(--color-border)]"

@@ -12,7 +12,7 @@
 import { useState, useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Monitor, Settings2, Eye, Sun, Moon, Laptop } from 'lucide-react';
+import { X, Monitor, Settings2, Eye, Sun, Moon, Laptop, MemoryStick } from 'lucide-react';
 import type { MonitorSettings, MonitorPosition, DisplayItems } from '../types/hardware';
 import { showOverlayWindow, hideOverlayWindow, updateOverlayPosition, updateMonitorSettings } from '../api/hardware';
 import { useTheme, type ThemeMode } from '../hooks/useTheme';
@@ -159,6 +159,16 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
   // 处理文字大小变更
   const handleFontSizeChange = (fontSize: number) => {
     updateLocalSettings({ ...settingsRef.current, font_size: fontSize });
+  };
+
+  // 处理自动内存释放开关变更
+  const handleAutoCleanEnabledChange = (enabled: boolean) => {
+    updateLocalSettings({ ...settingsRef.current, auto_clean_enabled: enabled });
+  };
+
+  // 处理自动内存释放阈值变更（可用内存低于该值时触发）
+  const handleAutoCleanThresholdChange = (thresholdMb: number) => {
+    updateLocalSettings({ ...settingsRef.current, auto_clean_threshold_mb: thresholdMb });
   };
 
   // 保存设置
@@ -364,6 +374,61 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                     <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5">
                       面板文字大小（10-20px），悬浮窗口尺寸会随之自适应
                     </p>
+                  </div>
+
+                  {/* 内存释放：自动清理开关 + 触发阈值 */}
+                  <div>
+                    <div
+                      className="flex items-center justify-between rounded-lg p-4 bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                          <MemoryStick className="w-4 h-4 text-purple-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-[var(--color-text-primary)]">自动内存释放</p>
+                          <p className="text-xs text-[var(--color-text-muted)]">可用内存不足时自动清理缓存与闲置进程占用的内存</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleAutoCleanEnabledChange(!localSettings.auto_clean_enabled)}
+                        className={`relative w-11 h-6 rounded-full transition-colors ${
+                          localSettings.auto_clean_enabled
+                            ? 'bg-emerald-500 shadow-[0_0_8px_var(--color-card-glow)]'
+                            : 'bg-gray-600 shadow-none'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all duration-200 ${
+                            localSettings.auto_clean_enabled ? 'left-5' : 'left-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* 触发阈值：仅在开关开启时展示，避免无效设置项干扰 */}
+                    {localSettings.auto_clean_enabled && (
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-sm font-medium text-[var(--color-text-primary)]">触发阈值</p>
+                          <span className="text-sm font-semibold text-[#10b981]">
+                            {(localSettings.auto_clean_threshold_mb / 1024).toFixed(1)} GB
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={1024}
+                          max={8192}
+                          step={256}
+                          value={localSettings.auto_clean_threshold_mb}
+                          onChange={e => handleAutoCleanThresholdChange(Number(e.target.value))}
+                          className="w-full h-2 bg-[var(--color-bg-input)] rounded-lg appearance-none cursor-pointer accent-emerald-500 border border-[var(--color-border)]"
+                        />
+                        <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5">
+                          可用内存低于该值时自动执行释放（冷却 10 分钟，避免频繁清理导致卡顿）；也可在硬件信息页的内存卡片中手动一键释放
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* 主题切换 */}

@@ -27,6 +27,8 @@ A lightweight, modern desktop hardware monitoring tool for Windows — real-time
 - **Smart FPS item** — real game FPS via ETW (no injection, anti-cheat safe); counts the foreground
   window process (per-game when a fullscreen game is active), falls back to desktop frame rate when
   the foreground process emits no frames — always shown, never inflated by background processes
+- **Memory release** — one-click cleanup of the system cache and memory held by idle apps;
+  optional auto-release when free memory drops below a threshold (off by default)
 - **Wide GPU support** — NVIDIA via NVML (full telemetry); AMD / Intel via WMI (basic info)
 - **CPU temperature** — WMI thermal zone out of the box; with the optional PawnIO kernel driver
   (run as admin) full MSR-based CPU/motherboard temps via the LibreHardwareMonitor bridge

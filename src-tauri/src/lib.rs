@@ -7,8 +7,8 @@
 
 pub mod hardware;
 
-use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition};
-use std::sync::Mutex;
+use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult};
+use std::sync::{Mutex, atomic::{AtomicI64, Ordering}};
 use std::fs;
 use std::path::PathBuf;
 use once_cell::sync::Lazy;
@@ -57,6 +57,36 @@ static MONITOR_SETTINGS: Lazy<Mutex<MonitorSettings>> = Lazy::new(|| {
 /// 悬浮窗口标签
 const OVERLAY_WINDOW_LABEL: &str = "overlay";
 
+/// 自动内存释放冷却时间（毫秒）：可用内存长期低于阈值时，反复清待机列表
+/// 会导致缓存页反复回读磁盘（游戏里表现为持续卡顿），所以强制间隔 10 分钟
+const AUTO_CLEAN_COOLDOWN_MS: i64 = 10 * 60 * 1000;
+
+/// 上次自动内存释放的时间戳（毫秒）；仅后台线程写入，Relaxed 精度足够
+static LAST_AUTO_CLEAN_MS: AtomicI64 = AtomicI64::new(0);
+
+/// 自动内存释放轮询：由后台线程每 5 秒调用一次，
+/// 只做轻量阈值检查，达标后才执行完整释放流程
+fn auto_clean_tick() {
+    let settings = MONITOR_SETTINGS.lock().unwrap().clone();
+    if !settings.auto_clean_enabled {
+        return;
+    }
+
+    // 冷却检查放在阈值检查之前：先快速排除刚清理过的情况
+    let now = chrono::Utc::now().timestamp_millis();
+    if now - LAST_AUTO_CLEAN_MS.load(Ordering::Relaxed) < AUTO_CLEAN_COOLDOWN_MS {
+        return;
+    }
+
+    // 可用内存仍高于阈值时不释放，避免把缓存内存白白清掉
+    if hardware::memclean::available_memory_mb() >= settings.auto_clean_threshold_mb {
+        return;
+    }
+
+    hardware::memclean::run_release();
+    LAST_AUTO_CLEAN_MS.store(now, Ordering::Relaxed);
+}
+
 /// 获取硬件概览信息
 /// 
 /// 返回完整的系统硬件信息，包括 CPU、GPU、内存、磁盘和网络
@@ -88,6 +118,16 @@ fn is_portable() -> bool {
         .and_then(|p| p.parent().map(|dir| dir.join("portable.txt")))
         .map(|flag| flag.exists())
         .unwrap_or(false)
+}
+
+/// 一键释放内存（通用）：清理待机列表 + 修剪闲置进程工作集
+#[tauri::command]
+async fn release_memory() -> Result<MemCleanResult, String> {
+    // 清理含 CPU 采样与内核记账等待，总耗时约 1 秒；
+    // 放入阻塞线程池执行，避免占用异步运行时影响其他 command
+    tauri::async_runtime::spawn_blocking(hardware::memclean::run_release)
+        .await
+        .map_err(|e| format!("内存释放任务失败: {}", e))
 }
 
 /// 获取当前监控设置
@@ -168,6 +208,7 @@ async fn show_overlay_window(app: tauri::AppHandle) -> Result<(), String> {
     .position(x, y)
     .decorations(false)
     .transparent(true)
+    .shadow(false)
     .always_on_top(true)
     .skip_taskbar(true)
     .resizable(false)
@@ -207,8 +248,8 @@ fn calculate_overlay_position(
     window_width: f64,
     window_height: f64,
 ) -> (f64, f64) {
-    // 边距：给悬浮窗保留明确的屏幕外沿呼吸空间
-    let margin = 16.0;
+    // 悬浮窗贴合屏幕边缘，不额外留出外部间距
+    let margin = 0.0;
     match position {
         MonitorPosition::TopCenter => (
             (screen_width - window_width) / 2.0,
@@ -262,13 +303,13 @@ fn overlay_window_size(position: &MonitorPosition, settings: &MonitorSettings) -
         | MonitorPosition::BottomLeft
         | MonitorPosition::BottomRight => {
             let width = 28.0 + fs * (7.0 * n - 1.1);
-            (width, fs * 2.4 + 14.0)
+            (width, fs * 1.1 + 10.0)
         }
         // 垂直条（左右中）：
         // 高度按实际 CSS 行高与行间距估算，避免窗口比内容高出一大截。
         MonitorPosition::LeftCenter | MonitorPosition::RightCenter => {
             let width = 28.0 + fs * 7.0;
-            let height = 18.0 + n * (fs * 1.2) + (n - 1.0) * (fs * 0.35);
+            let height = 10.0 + n * (fs * 1.1) + (n - 1.0) * (fs * 0.25);
             (width, height)
         }
     }
@@ -317,6 +358,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_hardware_overview,
             get_realtime_stats,
+            release_memory,
             is_lhm_driver_missing,
             is_portable,
             get_monitor_settings,
@@ -353,6 +395,13 @@ pub fn run() {
             hardware::lhm::ensure_bridge(app.handle());
             // 启动 ETW FPS 监听（无注入；需要管理员权限）
             hardware::fps::ensure_fps_monitor();
+
+            // 启动自动内存释放后台线程：线程本身只做轻量阈值检查（每 5 秒），
+            // 不会对性能产生影响，实际的释放流程在阈值达到时才执行
+            std::thread::spawn(|| loop {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                auto_clean_tick();
+            });
             
             // 创建系统托盘
             use tauri::tray::{TrayIconBuilder, MouseButton, MouseButtonState};

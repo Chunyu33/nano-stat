@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Committed-memory metric** — the memory card now shows the total virtual memory reserved by
   all processes against its limit (hover for details); steady growth across match sessions
   signals a leaking game.
+- **Live disk I/O** — the storage card now shows real-time read/write throughput.
 
 ### Fixed
 

@@ -112,7 +112,11 @@ export function HomePage() {
               {overview ? (
                 <>
                   <MemoryCard memory={overview.memory} />
-                  <DiskCard disks={overview.disks} />
+                  <DiskCard
+                    disks={overview.disks}
+                    readRate={realtime?.disk_read_rate ?? null}
+                    writeRate={realtime?.disk_write_rate ?? null}
+                  />
                 </>
               ) : (
                 <>

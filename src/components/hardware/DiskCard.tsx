@@ -9,12 +9,27 @@ import type { DiskInfo } from '../../types/hardware';
 interface DiskCardProps {
   /** 磁盘信息列表 */
   disks: DiskInfo[];
+  /** 全盘实时读取速率 (MB/s)，来自每秒轮询的实时数据；无数据时为 null */
+  readRate: number | null;
+  /** 全盘实时写入速率 (MB/s) */
+  writeRate: number | null;
 }
 
-export function DiskCard({ disks }: DiskCardProps) {
+/** 格式化磁盘速率（MB/s 输入）：小于 1 MB/s 时转 KB/s 显示 */
+function formatDiskSpeed(mbs: number): string {
+  if (!Number.isFinite(mbs) || mbs < 0) {
+    return '--';
+  }
+  if (mbs < 1) {
+    return `${(mbs * 1024).toFixed(0)} KB/s`;
+  }
+  return `${mbs.toFixed(1)} MB/s`;
+}
+
+export function DiskCard({ disks, readRate, writeRate }: DiskCardProps) {
   return (
     <div className="card p-3 flex flex-col">
-      {/* 卡片标题：小图标 + 名称，行高收紧 */}
+      {/* 卡片标题：小图标 + 名称，行高收紧；右侧为实时读写速率（样式与网络卡一致） */}
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-7 h-7 rounded-md bg-orange-500/15 flex items-center justify-center">
           <HardDrive className="w-3.5 h-3.5 text-orange-400" />
@@ -22,6 +37,27 @@ export function DiskCard({ disks }: DiskCardProps) {
         <div className="flex-1 min-w-0">
           <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">存储设备</h3>
           <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">{disks.length} 个磁盘</p>
+        </div>
+        {/* 实时读写：绿点=读取、蓝点=写入，与网络卡的颜色语义一致 */}
+        <div className="ml-auto flex gap-2">
+          <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+              <span className="text-[10px] text-[var(--color-text-muted)]">读取</span>
+            </div>
+            <p className="metric-num text-[12px] font-semibold text-green-400">
+              {readRate != null ? formatDiskSpeed(readRate) : '--'}
+            </p>
+          </div>
+          <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+              <span className="text-[10px] text-[var(--color-text-muted)]">写入</span>
+            </div>
+            <p className="metric-num text-[12px] font-semibold text-blue-400">
+              {writeRate != null ? formatDiskSpeed(writeRate) : '--'}
+            </p>
+          </div>
         </div>
       </div>
 

@@ -90,7 +90,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
   }
 
   return (
-    <div className="card p-3 h-full">
+    <div className="card p-3 h-full flex flex-col">
       {/* 标题栏 */}
       <div className={`flex items-center gap-2.5 ${isCollapsed ? 'mb-0' : 'mb-3'}`}>
         {/* 折叠按钮 */}
@@ -131,13 +131,15 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         </button>
       </div>
 
-      {/* 内容区域 - 使用半折叠效果 */}
-      <div style={{ 
-        position: 'relative',
-        maxHeight: isCollapsed ? '260px' : '1000px',
-        overflow: 'hidden',
-        transition: 'max-height 0.3s ease-in-out'
-      }}>
+      {/* 内容区域 - 拉伸时各分区均匀分布填满高度（收起时保留折叠遮罩效果） */}
+      <div
+        className={`flex-1 min-h-0 flex flex-col ${isCollapsed ? '' : 'justify-between'}`}
+        style={{ 
+          position: 'relative',
+          maxHeight: isCollapsed ? '260px' : '3000px',
+          overflow: 'hidden',
+          transition: 'max-height 0.3s ease-in-out'
+        }}>
         {/* CPU 信息 */}
         <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
@@ -248,7 +250,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         </div>
 
         {/* 占位 */}
-        <div className="h-[33px]" />
+        <div className="h-[10px]" />
 
         {/* 折叠时的渐变蒙版 */}
         {isCollapsed && (

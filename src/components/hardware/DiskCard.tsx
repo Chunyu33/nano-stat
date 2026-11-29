@@ -13,7 +13,7 @@ interface DiskCardProps {
 
 export function DiskCard({ disks }: DiskCardProps) {
   return (
-    <div className="card p-3">
+    <div className="card p-3 flex flex-col">
       {/* 卡片标题：小图标 + 名称，行高收紧 */}
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-7 h-7 rounded-md bg-orange-500/15 flex items-center justify-center">
@@ -25,12 +25,12 @@ export function DiskCard({ disks }: DiskCardProps) {
         </div>
       </div>
 
-      {/* 磁盘列表：数量不定（双盘到多盘位），固定高度滚动以保持卡片高度稳定 */}
+      {/* 磁盘列表：数量不定（双盘到多盘位），随卡片高度伸缩；
+          内容超出时滚动兜底（m-auto 保证小内容居中、大内容不裁顶部） */}
       <div
-        className="overflow-y-auto overflow-x-hidden"
-        style={{ maxHeight: '150px' }}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
       >
-        <div className="flex flex-col gap-2">
+        <div className="m-auto w-full flex flex-col gap-2">
           {disks.map((disk, index) => (
           <div key={index} className="flex items-center gap-2">
             {/* 盘符 */}

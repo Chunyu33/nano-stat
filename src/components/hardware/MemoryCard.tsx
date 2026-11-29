@@ -40,7 +40,7 @@ export function MemoryCard({ memory }: MemoryCardProps) {
   };
 
   return (
-    <div className="card p-3">
+    <div className="card p-3 flex flex-col">
       {/* 卡片标题：小图标 + 名称，行高收紧 */}
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-7 h-7 rounded-md bg-purple-500/15 flex items-center justify-center">
@@ -54,8 +54,8 @@ export function MemoryCard({ memory }: MemoryCardProps) {
         </div>
       </div>
 
-      {/* 核心指标行 */}
-      <div className="flex flex-col gap-2.5">
+      {/* 核心指标行：justify-evenly 让拉伸后多出的高度摊到行间，而非堆在底部 */}
+      <div className="flex-1 flex flex-col justify-evenly gap-2.5">
         <MetricRow
           label="使用率"
           value={`${memory.usage.toFixed(0)}%`}

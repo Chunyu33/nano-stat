@@ -38,7 +38,7 @@ export function NetworkCard({ network }: NetworkCardProps) {
   const totalTxRate = network.interfaces.reduce((sum, iface) => sum + iface.tx_rate, 0);
 
   return (
-    <div className="card p-3">
+    <div className="card p-3 flex flex-col">
       {/* 标题 + 总流量同一行 */}
       <div className="flex items-center gap-2.5 mb-2.5">
         <div className="w-7 h-7 rounded-md bg-blue-500/15 flex items-center justify-center">
@@ -69,11 +69,10 @@ export function NetworkCard({ network }: NetworkCardProps) {
         </div>
       </div>
 
-      {/* 网络接口列表 - 固定高度可滚动 */}
+      {/* 网络接口列表 - 随卡片高度伸缩（2K 屏多显示几行，小屏滚动兜底） */}
       {network.interfaces.length > 0 && (
         <div
-          className="overflow-y-auto overflow-x-hidden"
-          style={{ maxHeight: '140px' }}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
         >
           {network.interfaces.map((iface, index) => (
             <div

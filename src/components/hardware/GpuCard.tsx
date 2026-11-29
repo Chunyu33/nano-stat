@@ -44,7 +44,7 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
   const tempC = gpu.temperature ? tempColor(gpu.temperature) : undefined;
 
   return (
-    <div className="card p-3">
+    <div className="card p-3 flex flex-col">
       {/* 卡片标题：小图标 + 名称，行高收紧 */}
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-7 h-7 rounded-md bg-emerald-500/15 flex items-center justify-center">
@@ -56,8 +56,10 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
         </div>
       </div>
 
-      {/* 核心指标行 */}
-      <div className="flex flex-col gap-2.5 mb-3">
+      {/* 主体：justify-evenly 让拉伸后多出的高度摊到各块之间，而非堆在底部 */}
+      <div className="flex-1 flex flex-col justify-evenly">
+      {/* 核心指标行 */}
+      <div className="flex flex-col gap-2.5">
         <MetricRow
           label="占用"
           value={`${gpu.usage.toFixed(0)}%`}
@@ -82,7 +84,7 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
       </div>
 
       {/* 使用率趋势 sparkline */}
-      <div className="mb-3">
+      <div>
         <Sparkline data={usageHistory} color={usageC} />
       </div>
 
@@ -100,6 +102,7 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
           <span className="text-[var(--color-text-muted)]">总线</span>
           <span className="metric-num text-[var(--color-text-secondary)] truncate">{gpu.pcie_info ?? '--'}</span>
         </div>
+      </div>
       </div>
     </div>
   );

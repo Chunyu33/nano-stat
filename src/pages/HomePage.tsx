@@ -86,7 +86,7 @@ export function HomePage() {
               min-content 兑底保证小窗口/多设备时不挤压内容，超出则滚动） */}
           <div
             className="grid gap-3"
-            style={{ gridTemplateRows: 'minmax(min-content, 1fr) minmax(min-content, 1fr) auto' }}
+            style={{ gridTemplateRows: 'minmax(min-content, 1fr) minmax(min-content, 1fr) minmax(min-content, 1fr)' }}
           >
             {/* 行 1：CPU 和 GPU 卡片（等高） */}
             <div className="grid grid-cols-2 gap-3">

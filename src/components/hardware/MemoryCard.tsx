@@ -6,6 +6,7 @@
 import { MemoryStick } from 'lucide-react';
 import { usageColor } from '../../utils/format';
 import { MetricRow } from './MetricRow';
+import { Tooltip } from '../Tooltip';
 import type { MemoryInfo } from '../../types/hardware';
 
 interface MemoryCardProps {
@@ -15,6 +16,28 @@ interface MemoryCardProps {
 
 export function MemoryCard({ memory }: MemoryCardProps) {
   const usageC = usageColor(memory.usage);
+
+  // 生成虚拟内存的悬停解释文案：带上真实数字（上限 = 物理内存 + 页面文件），
+  // 否则像 39G 这种"物理内存以上的数"会让用户看不懂
+  const commitTooltip = (info: MemoryInfo): string => {
+    if (info.commit_used == null || info.commit_limit == null) {
+      return '';
+    }
+    const usedGb = (info.commit_used / 1024).toFixed(1);
+    const limitGb = (info.commit_limit / 1024).toFixed(0);
+    const ramGb = (info.total / 1024).toFixed(0);
+    // 页面文件大小 ≈ 提交上限 - 物理内存；为 0 说明页面文件被禁用或极小
+    const pagefileGb = Math.max(0, (info.commit_limit - info.total) / 1024);
+    const limitExplain = pagefileGb > 0.5
+      ? `${limitGb}G 的上限 = ${ramGb}G 物理内存 + 约 ${pagefileGb.toFixed(0)}G 页面文件`
+      : '上限接近物理内存大小（页面文件被禁用或极小）';
+
+    return (
+      `虚拟内存（任务管理器里叫"已提交"）：所有程序向系统申请的内存总量。当前 ${usedGb}G，${limitExplain}。` +
+      `物理内存不够用时，多出的部分会放到页面文件里。` +
+      `这个值随游戏运行持续上涨是内存泄露的信号（比如 CF 会一局比一局高，涨到接近上限就会卡顿、报错甚至崩溃）——此时重启游戏即可清零。`
+    );
+  };
 
   return (
     <div className="card p-3">
@@ -49,16 +72,20 @@ export function MemoryCard({ memory }: MemoryCardProps) {
           label="可用"
           value={`${(memory.available / 1024).toFixed(1)} GB`}
         />
-        {/* 提交内存：内存泄露诊断的关键指标，hover 提示含义 */}
+        {/* 提交内存（任务管理器叫"已提交"，俗称虚拟内存）：泄露诊断的关键指标，hover 气泡解释含义 */}
         {memory.commit_used != null && memory.commit_limit != null && (
-          <MetricRow
-            title="提交内存（Commit Charge）：所有程序向系统申请的虚拟内存总量（物理内存 + 页面文件）。它只增不减地反映内存泄露——若这个值每打一局就涨一截、逼近上限，说明该重启游戏了；逼近上限时程序会分配失败甚至崩溃。"
-            label="已提交"
-            value={`${(memory.commit_used / 1024).toFixed(1)} / ${(memory.commit_limit / 1024).toFixed(0)} GB`}
-            color={usageColor((memory.commit_used / memory.commit_limit) * 100)}
-            barPercent={(memory.commit_used / memory.commit_limit) * 100}
-            barColor={usageColor((memory.commit_used / memory.commit_limit) * 100)}
-          />
+          <Tooltip
+            fit="fill"
+            content={commitTooltip(memory)}
+          >
+            <MetricRow
+              label="虚拟内存"
+              value={`${(memory.commit_used / 1024).toFixed(1)} / ${(memory.commit_limit / 1024).toFixed(0)} GB`}
+              color={usageColor((memory.commit_used / memory.commit_limit) * 100)}
+              barPercent={(memory.commit_used / memory.commit_limit) * 100}
+              barColor={usageColor((memory.commit_used / memory.commit_limit) * 100)}
+            />
+          </Tooltip>
         )}
       </div>
     </div>

@@ -48,10 +48,13 @@ const SETTLE_DELAY: Duration = Duration::from_millis(500);
 const CPU_SAMPLE_DELAY: Duration = Duration::from_millis(300);
 
 /// 关键系统进程白名单：修剪它们会造成系统级卡顿甚至安全风险（凭据保护、服务等），
-/// 与"释放久未使用的内存"的目标无关，直接排除
+/// 与"释放久未使用的内存"的目标无关，直接排除。
+/// 注意：sysinfo 在 Windows 上返回的进程名带 .exe 后缀，比较前会先剥掉；
+/// "内存压缩"进程的镜像名是 MemCompression（不含 .exe），这里登记全小写形式
 const CRITICAL_PROCESS_NAMES: &[&str] = &[
     "system",
     "registry",
+    "memcompression",
     "memory compression",
     "system idle process",
     "smss",
@@ -268,8 +271,11 @@ fn trim_idle_processes(foreground_pid: Option<u32>) -> u32 {
                 if pid == self_pid || Some(pid) == foreground_pid {
                     return false;
                 }
-                let name = process.name().to_string_lossy().to_lowercase();
-                if CRITICAL_PROCESS_NAMES.contains(&name.as_str()) {
+                // sysinfo 在 Windows 上返回的进程名带 .exe 后缀（如 "explorer.exe"），
+                // 白名单登记的是裸名，比较前必须剥掉，否则白名单永不匹配
+                let raw_name = process.name().to_string_lossy().to_lowercase();
+                let name = raw_name.strip_suffix(".exe").unwrap_or(raw_name.as_str());
+                if CRITICAL_PROCESS_NAMES.contains(&name) {
                     return false;
                 }
                 // 只修剪"久未使用"的：低 CPU 活动且内存占用可观的进程

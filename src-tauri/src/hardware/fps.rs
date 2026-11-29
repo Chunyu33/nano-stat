@@ -88,6 +88,13 @@ static WINDOW_START: Lazy<Mutex<Instant>> = Lazy::new(|| Mutex::new(Instant::now
 /// 前台进程连续无帧的结算次数（超过阈值自动回退统计所有进程）
 static ZERO_FRAME_COUNT: AtomicU32 = AtomicU32::new(0);
 
+/// 智能回退状态：前台进程连续无帧进入"统计所有进程"模式后置位。
+/// 期间 mod.rs 每秒轮询会用同一前台 PID 重新调 set_target_pid，
+/// 若不忽略会导致回退立即被"目标变化"分支撤销（清零+重置窗口），回退永不生效
+static FALLBACK_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// 进入回退前的前台 PID：回退期间收到同一 PID 的 set_target_pid 直接忽略
+static FALLBACK_PID: AtomicU32 = AtomicU32::new(0);
+
 /// 帧时间戳环形缓冲上限（约 34 秒 @60fps，覆盖 1% Low 统计窗口）
 const MAX_FRAME_SAMPLES: usize = 2048;
 /// 计算 1% Low 所需的最少帧数（帧太少时百分位无统计意义）
@@ -138,18 +145,34 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
     }
 }
 
+/// 重置统计窗口：清零计数、重置窗口起点、清空结算结果与帧时间缓冲。
+/// 在目标进程切换、进入/退出回退时调用，避免跨目标的脏数据混算
+fn reset_stats_window() {
+    SHARED.present_count.store(0, Ordering::Relaxed);
+    *WINDOW_START.lock().unwrap() = Instant::now();
+    *SHARED.last_fps.lock().unwrap() = None;
+    *SHARED.last_fps_1pct.lock().unwrap() = None;
+    *SHARED.last_frame_time.lock().unwrap() = None;
+    FRAME_TIMESTAMPS.lock().unwrap().clear();
+}
+
 /// 设置目标进程（前台游戏），None 表示统计所有进程的 Present
 /// 目标变化时清零计数并重置统计窗口，避免跨进程的脏数据
 pub fn set_target_pid(pid: Option<u32>) {
     let p = pid.unwrap_or(0);
-    if SHARED.target_pid.swap(p, Ordering::SeqCst) != p {
-        SHARED.present_count.store(0, Ordering::Relaxed);
-        *WINDOW_START.lock().unwrap() = Instant::now();
-        *SHARED.last_fps.lock().unwrap() = None;
-        *SHARED.last_fps_1pct.lock().unwrap() = None;
-        *SHARED.last_frame_time.lock().unwrap() = None;
-        // 帧时间戳缓冲随目标进程切换清空，防止跨进程帧混入 1% Low 统计
-        FRAME_TIMESTAMPS.lock().unwrap().clear();
+
+    // 回退期间，外部每秒重新下发"同一个"前台 PID 不应重置统计；
+    // 只有前台真的切换到别的进程时才退出回退、应用新目标
+    if FALLBACK_ACTIVE.load(Ordering::Relaxed) {
+        if p != 0 && p == FALLBACK_PID.load(Ordering::Relaxed) {
+            return;
+        }
+        FALLBACK_ACTIVE.store(false, Ordering::Relaxed);
+    }
+
+    let previous = SHARED.target_pid.swap(p, Ordering::SeqCst);
+    if previous != p {
+        reset_stats_window();
     }
 }
 
@@ -178,13 +201,20 @@ pub fn settle_fps() {
 
     // 智能回退：前台进程连续 3 秒无帧（如浏览器渲染在 GPU 子进程）时，
     // 回退为统计所有进程的 Present，保证桌面场景 FPS 始终有值。
-    // 切回前台（目标 PID 变化）时 set_target_pid 会重置，游戏场景依然精确。
+    // 回退状态记录在 FALLBACK_ACTIVE/FALLBACK_PID，外部每秒重新下发同一 PID
+    // 不会撤销回退；切到新前台进程时 set_target_pid 会退出回退并重置窗口
     let target = SHARED.target_pid.load(Ordering::Relaxed);
     if target != 0 && count == 0 {
         let zeroes = ZERO_FRAME_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
         if zeroes >= 3 {
             ZERO_FRAME_COUNT.store(0, Ordering::Relaxed);
-            set_target_pid(None);
+            // 进入回退：记录进入前 PID，目标置 0（统计所有进程），
+            // 并重置窗口避免"过滤帧"与"全进程帧"混入同一窗口
+            FALLBACK_PID.store(target, Ordering::Relaxed);
+            FALLBACK_ACTIVE.store(true, Ordering::Relaxed);
+            if SHARED.target_pid.swap(0, Ordering::Relaxed) != 0 {
+                reset_stats_window();
+            }
         }
     } else {
         ZERO_FRAME_COUNT.store(0, Ordering::Relaxed);
@@ -192,6 +222,8 @@ pub fn settle_fps() {
 
     // 帧时间统计：仅目标进程明确（游戏前台，未回退）时计算 1% Low / 平均帧时间。
     // 回退为统计所有进程时缓冲混入桌面帧，1% Low 无意义，置 None。
+    // 注意：必须在回退决策之后重新读取 target，避免用进入回退前的旧值误算
+    let target = SHARED.target_pid.load(Ordering::Relaxed);
     if target != 0 {
         let (fps_1pct, frame_time) = compute_frame_stats();
         *SHARED.last_fps_1pct.lock().unwrap() = fps_1pct;

@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shines through; every panel becomes translucent glass (backdrop refraction, top-edge highlight,
   soft floating shadow) over slowly drifting colorful glows; both dark and light themes adapt.
 
+### Fixed
+
+- FPS smart fallback never took effect: when the foreground app emits no frames (e.g. browsers)
+  the overlay showed 0; it now correctly falls back to the desktop-wide frame rate and returns
+  to per-game precision once a game is in the foreground.
+
 ## [1.2.0] - 2026-08-11
 
 ### Added

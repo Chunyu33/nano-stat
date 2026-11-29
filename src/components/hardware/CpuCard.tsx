@@ -1,12 +1,14 @@
 /**
  * CPU 信息卡片组件
- * 展示 CPU 详细信息和使用率图表
+ * 紧凑指标行 + sparkline，展示 CPU 核心指标
  */
 
 import { useEffect, useState } from 'react';
 import { Cpu, Info } from 'lucide-react';
-import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
 import { isLhmDriverMissing } from '../../api/hardware';
+import { tempColor, usageColor } from '../../utils/format';
+import { MetricRow } from './MetricRow';
+import { Sparkline } from './Sparkline';
 import type { CpuInfo } from '../../types/hardware';
 
 interface CpuCardProps {
@@ -24,115 +26,68 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
     isLhmDriverMissing().then(setDriverMissing).catch(() => {});
   }, []);
 
-  // 将历史数据转换为图表格式
-  const chartData = usageHistory.map((value, index) => ({
-    index,
-    usage: value,
-  }));
-
-  // 根据使用率确定颜色
-  const getUsageColor = (usage: number) => {
-    if (usage >= 90) return '#ef4444'; // 红色 - 高负载
-    if (usage >= 70) return '#f59e0b'; // 橙色 - 中等负载
-    return '#0ea5e9'; // 蓝色 - 正常
-  };
-
-  const usageColor = getUsageColor(cpu.usage);
+  const usageC = usageColor(cpu.usage);
+  const tempC = cpu.temperature != null ? tempColor(cpu.temperature) : undefined;
 
   return (
-    <div className="card p-4">
-      {/* 卡片标题 */}
-      <div className="flex items-center gap-3 mb-3.5">
-        <div className="w-9 h-9 rounded-lg bg-emerald-500/15 flex items-center justify-center">
-          <Cpu className="w-4 h-4 text-emerald-400" />
+    <div className="card p-3">
+      {/* 卡片标题：小图标 + 名称，行高收紧 */}
+      <div className="flex items-center gap-2.5 mb-3">
+        <div className="w-7 h-7 rounded-md bg-sky-500/15 flex items-center justify-center">
+          <Cpu className="w-3.5 h-3.5 text-sky-400" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">处理器</h3>
-          <p className="text-xs text-[var(--color-text-muted)] truncate">{cpu.name}</p>
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">处理器</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] truncate leading-tight mt-0.5">{cpu.name}</p>
         </div>
       </div>
 
-      {/* 主要信息区域 */}
-      <div className="grid grid-cols-2 gap-3 mb-3.5">
-        {/* 使用率 */}
-        <div className="bg-[var(--color-bg-input)] rounded-lg p-3">
-          <div className="flex items-baseline justify-between mb-2">
-            <span className="text-xs text-[var(--color-text-muted)]">占用</span>
-            <span className="text-xl font-bold" style={{ color: usageColor }}>
-              {cpu.usage.toFixed(0)}%
+      {/* 核心指标行 */}
+      <div className="flex flex-col gap-2.5 mb-3">
+        <MetricRow
+          label="占用"
+          value={`${cpu.usage.toFixed(0)}%`}
+          color={usageC}
+          barPercent={cpu.usage}
+          barColor={usageC}
+        />
+        <MetricRow
+          label="温度"
+          value={cpu.temperature != null ? `${cpu.temperature.toFixed(0)}°C` : 'N/A'}
+          color={tempC}
+          barPercent={cpu.temperature != null ? cpu.temperature : 0}
+          barColor={tempC}
+        />
+        {/* 驱动缺失提示（温度不可用时引导） */}
+        {!cpu.temperature && driverMissing && (
+          <div className="flex items-start gap-1.5 text-[11px] text-[var(--color-text-muted)]">
+            <Info className="w-3 h-3 flex-shrink-0 mt-0.5" />
+            <span>
+              安装 <a href="https://pawnio.eu" target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">PawnIO 驱动</a>
+              （需管理员）后重启应用即可读取 CPU 温度
             </span>
           </div>
-          <div className="h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{ width: `${cpu.usage}%`, backgroundColor: usageColor }}
-            />
-          </div>
-        </div>
-
-        {/* 温度 */}
-        <div className="bg-[var(--color-bg-input)] rounded-lg p-3">
-          <div className="flex items-baseline justify-between mb-2">
-            <span className="text-xs text-[var(--color-text-muted)]">温度</span>
-            <span className="text-xl font-bold text-emerald-400">
-              {cpu.temperature ? `${cpu.temperature.toFixed(0)}°C` : 'N/A'}
-            </span>
-          </div>
-          <div className="h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-              style={{ width: `${cpu.temperature ? (cpu.temperature / 100) * 100 : 0}%` }}
-            />
-          </div>
-          {/* 驱动缺失提示（温度不可用时引导） */}
-          {!cpu.temperature && driverMissing && (
-            <div className="flex items-start gap-1.5 mt-2 text-[11px] text-[var(--color-text-muted)]">
-              <Info className="w-3 h-3 flex-shrink-0 mt-0.5" />
-              <span>
-                安装 <a href="https://pawnio.eu" target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">PawnIO 驱动</a>
-                （需管理员）后重启应用即可读取 CPU 温度
-              </span>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* 使用率图表 */}
-      <div className="bg-[var(--color-bg-input)] rounded-lg h-20 mb-3.5 p-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData}>
-            <defs>
-              <linearGradient id="cpuGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <YAxis domain={[0, 100]} hide />
-            <Area
-              type="monotone"
-              dataKey="usage"
-              stroke="#0ea5e9"
-              strokeWidth={1.5}
-              fill="url(#cpuGradient)"
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+      {/* 使用率趋势 sparkline（无轴无网格，只看形状） */}
+      <div className="mb-3">
+        <Sparkline data={usageHistory} color={usageC} />
       </div>
 
-      {/* 详细信息 */}
+      {/* 静态参数：紧凑三列，数值等宽 */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="text-center">
-          <span className="block text-xs text-[var(--color-text-muted)]">核心数</span>
-          <span className="text-sm font-medium text-[var(--color-text-primary)]">{cpu.cores}</span>
+        <div>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">核心数</span>
+          <span className="metric-num text-[13px] font-medium text-[var(--color-text-primary)]">{cpu.cores}</span>
         </div>
-        <div className="text-center">
-          <span className="block text-xs text-[var(--color-text-muted)]">线程数</span>
-          <span className="text-sm font-medium text-[var(--color-text-primary)]">{cpu.threads}</span>
+        <div>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">线程数</span>
+          <span className="metric-num text-[13px] font-medium text-[var(--color-text-primary)]">{cpu.threads}</span>
         </div>
-        <div className="text-center">
-          <span className="block text-xs text-[var(--color-text-muted)]">频率</span>
-          <span className="text-emerald-400 text-sm font-medium">{cpu.frequency} MHz</span>
+        <div>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">频率</span>
+          <span className="metric-num text-[13px] font-medium text-sky-400">{cpu.frequency} MHz</span>
         </div>
       </div>
     </div>

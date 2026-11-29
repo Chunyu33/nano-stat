@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Automatic memory release** — a new setting with a trigger threshold: release runs
   automatically whenever free memory drops below it (at most once every 10 minutes to avoid
   stutter from repeated cleanup); off by default.
+- **Desktop-tool UI refresh** — hardware cards become compact metric rows with mini trend charts,
+  fitting more information per screen; values use a monospaced face so they stop jittering on
+  refresh; usage/temperature share one green-orange-red threshold palette; tighter radii and
+  spacing with the sidebar collapsed to an icon rail by default for a native desktop feel.
+- **Liquid-glass UI** — the window now uses the system acrylic effect so the blurred desktop
+  shines through; every panel becomes translucent glass (backdrop refraction, top-edge highlight,
+  soft floating shadow) over slowly drifting colorful glows; both dark and light themes adapt.
 
 ## [1.2.0] - 2026-08-11
 

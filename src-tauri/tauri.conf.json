@@ -20,7 +20,10 @@
         "minHeight": 720,
         "center": true,
         "decorations": false,
-        "transparent": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["acrylic"]
+        },
         "resizable": true,
         "visible": false
       },

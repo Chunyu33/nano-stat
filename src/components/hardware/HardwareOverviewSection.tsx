@@ -90,9 +90,9 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
   }
 
   return (
-    <div className="card p-4">
+    <div className="card p-3 h-full">
       {/* 标题栏 */}
-      <div className={`flex items-center gap-2.5 ${isCollapsed ? 'mb-0' : 'mb-4'}`}>
+      <div className={`flex items-center gap-2.5 ${isCollapsed ? 'mb-0' : 'mb-3'}`}>
         {/* 折叠按钮 */}
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
@@ -139,7 +139,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         transition: 'max-height 0.3s ease-in-out'
       }}>
         {/* CPU 信息 */}
-        <div className="mb-3.5 pb-3.5 border-b border-[var(--color-border)]">
+        <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <Cpu className="w-3.5 h-3.5 text-emerald-400" />
             <span className="text-xs text-gray-400">处理器</span>
@@ -163,7 +163,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
 
         {/* GPU 信息 */}
         {data.gpu && (
-          <div className="mb-3.5 pb-3.5 border-b border-[var(--color-border)]">
+          <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
             <div className="flex items-center gap-1.5 mb-2">
               <MonitorPlay className="w-3.5 h-3.5 text-green-400" />
               <span className="text-xs text-gray-400">显卡</span>
@@ -189,7 +189,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         )}
 
         {/* 内存信息 */}
-        <div className="mb-3.5 pb-3.5 border-b border-[var(--color-border)]">
+        <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <MemoryStick className="w-3.5 h-3.5 text-purple-400" />
             <span className="text-xs text-gray-400">内存</span>
@@ -205,7 +205,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         </div>
 
         {/* 磁盘信息 */}
-        <div className="mb-3.5 pb-3.5 border-b border-[var(--color-border)]">
+        <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <HardDrive className="w-3.5 h-3.5 text-orange-400" />
             <span className="text-xs text-gray-400">存储</span>

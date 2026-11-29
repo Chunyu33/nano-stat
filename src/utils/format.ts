@@ -48,3 +48,22 @@ export function formatDiskRate(mbs: number): string {
   }
   return `${mbs.toFixed(1)}M`;
 }
+
+/**
+ * 占用率阈值着色：全部硬件卡片共用一套阈值，
+ * 保证"占用/使用率"在不同卡片上的颜色语义一致
+ */
+export function usageColor(percent: number): string {
+  if (percent >= 90) return '#ef4444'; // 高负载 - 红
+  if (percent >= 70) return '#f59e0b'; // 中等负载 - 橙
+  return '#38bdf8';                    // 正常 - 浅蓝（正常态不用警示色）
+}
+
+/**
+ * 温度阈值着色：CPU/GPU 共用（桌面工具习惯：低温绿、中温橙、高温红）
+ */
+export function tempColor(celsius: number): string {
+  if (celsius >= 80) return '#ef4444'; // 高温 - 红
+  if (celsius >= 65) return '#f59e0b'; // 偏热 - 橙
+  return '#34d399';                    // 正常 - 绿
+}

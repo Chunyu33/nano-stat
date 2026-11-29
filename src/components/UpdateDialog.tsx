@@ -62,13 +62,13 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
           <Dialog.Portal forceMount>
             {/* 遮罩层 */}
             <Dialog.Overlay forceMount asChild>
-              <motion.div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50" {...overlayMotion} />
+              <motion.div className="fixed inset-0 bg-black/45 backdrop-blur-md z-50" {...overlayMotion} />
             </Dialog.Overlay>
 
             {/* 弹窗内容（跟随主题变量） */}
             <Dialog.Content forceMount asChild>
               <motion.div
-                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] rounded-xl shadow-2xl z-50 overflow-hidden bg-[var(--color-bg-card)] border border-[var(--color-border)]"
+                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] rounded-2xl glass-panel z-50 overflow-hidden border border-[var(--color-border)]"
                 {...contentMotion}
               >
                 {/* 标题栏 */}
@@ -96,7 +96,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                 {portable ? (
                   <div className="p-5">
                     {/* 说明 */}
-                    <div className="flex items-start gap-3 p-4 rounded-lg border bg-[var(--color-bg-input)] border-[var(--color-border)]">
+                    <div className="flex items-start gap-3 p-4 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)]">
                       <Package className="w-5 h-5 text-cyan-400 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm font-medium text-[var(--color-text-primary)]">便携版暂不支持在线更新</p>
@@ -112,7 +112,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                         href={GITHUB_RELEASES_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex items-center gap-3 p-3.5 rounded-lg border bg-[var(--color-bg-input)] border-[var(--color-border)] no-underline transition-all hover:border-emerald-500/40 hover:bg-emerald-500/5"
+                        className="group flex items-center gap-3 p-3.5 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)] no-underline transition-all hover:border-emerald-500/40 hover:bg-emerald-500/5"
                       >
                         <div className="w-9 h-9 rounded-lg bg-gray-500/15 flex items-center justify-center flex-shrink-0">
                           <Github className="w-4.5 h-4.5 text-[var(--color-text-secondary)] group-hover:text-emerald-400 transition-colors" />
@@ -126,7 +126,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                         href={PAN_DOWNLOAD_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex items-center gap-3 p-3.5 rounded-lg border bg-[var(--color-bg-input)] border-[var(--color-border)] no-underline transition-all hover:border-emerald-500/40 hover:bg-emerald-500/5"
+                        className="group flex items-center gap-3 p-3.5 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)] no-underline transition-all hover:border-emerald-500/40 hover:bg-emerald-500/5"
                       >
                         <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center flex-shrink-0">
                           <Cloud className="w-4.5 h-4.5 text-blue-400 group-hover:text-emerald-400 transition-colors" />
@@ -141,7 +141,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                 ) : (
                 <div className="p-5">
                   {/* 版本信息 */}
-                  <div className="flex items-center justify-between mb-4 p-4 rounded-lg border bg-[var(--color-bg-input)] border-[var(--color-border)]">
+                  <div className="flex items-center justify-between mb-4 p-4 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)]">
                     <div>
                       <p className="mb-1 text-xs text-[var(--color-text-muted)]">新版本</p>
                       <p className="text-lg font-bold text-green-400">v{updateInfo?.version}</p>
@@ -155,7 +155,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                   {/* 更新说明 */}
                   <div className="mb-4">
                     <p className="mb-2 text-sm font-medium text-[var(--color-text-primary)]">更新内容</p>
-                    <div className="p-3 rounded-lg border max-h-32 overflow-y-auto bg-[var(--color-bg-input)] border-[var(--color-border)]">
+                    <div className="p-3 rounded-xl border max-h-32 overflow-y-auto bg-[var(--color-bg-input)] border-[var(--color-border)]">
                       <p className="whitespace-pre-wrap leading-relaxed text-xs text-[var(--color-text-secondary)]">
                         {updateInfo?.releaseNotes || '- 性能优化和 Bug 修复'}
                       </p>
@@ -163,7 +163,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                   </div>
 
                   {/* 提示 */}
-                  <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-lg mb-4">
+                  <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-xl mb-4">
                     <p className="text-xs text-cyan-400">
                       建议更新到最新版本以获得更好的体验和新功能。更新包已签名校验，安全可靠。
                     </p>
@@ -175,7 +175,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                 <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-[var(--color-border)] bg-[var(--color-bg-sidebar)]">
                   <button
                     onClick={() => onOpenChange(false)}
-                    className="px-4 py-2 rounded-lg transition-colors text-xs font-medium text-[var(--color-text-secondary)] bg-transparent"
+                    className="px-4 py-2 rounded-xl transition-colors text-xs font-medium text-[var(--color-text-secondary)] bg-transparent"
                   >
                     稍后提醒
                   </button>
@@ -183,7 +183,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                     <button
                       onClick={onInstall}
                       disabled={installing}
-                      className="flex items-center gap-2 bg-green-500 hover:bg-green-600 disabled:bg-green-500/50 text-white rounded-lg transition-colors px-5 py-2.5 text-xs font-semibold"
+                      className="flex items-center gap-2 bg-green-500 hover:bg-green-600 disabled:bg-green-500/50 text-white rounded-xl transition-colors px-5 py-2.5 text-xs font-semibold"
                     >
                       {installing ? (
                         <>

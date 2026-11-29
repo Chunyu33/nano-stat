@@ -58,7 +58,7 @@ export function AboutPage() {
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">最近更新</p>
-              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-08-11</p>
+              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-11-29</p>
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">许可证</p>
@@ -68,7 +68,7 @@ export function AboutPage() {
         </div>
 
         {/* 开发者信息 */}
-        <div className="card p-6 mb-6">
+        <div className="card p-5 mb-6">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-5 flex items-center gap-2">
             <Heart className="w-4 h-4 text-red-400" />
             开发者
@@ -80,10 +80,10 @@ export function AboutPage() {
             </div>
             <div className="flex-1">
               <h3 className="text-base font-semibold text-[var(--color-text-primary)] mb-1">
-                Evan
+                Evan Lau
               </h3>
               <p className="text-[13px] text-[var(--color-text-muted)]">
-                一个平平无奇的人。
+               ~ 。~
               </p>
             </div>
           </div>
@@ -148,7 +148,7 @@ export function AboutPage() {
         </div>
 
         {/* 支持作者 */}
-        <div className="card p-6 mb-6">
+        <div className="card p-5 mb-6">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-2 flex items-center gap-2">
             <Coffee className="w-4 h-4 text-amber-400" />
             支持作者

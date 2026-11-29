@@ -26,8 +26,8 @@ function App() {
   const [activeNav, setActiveNav] = useState<NavItem>('hardware');
   // 设置弹窗状态
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // 侧边栏收缩状态
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // 侧边栏收缩状态（桌面工具形态：默认窄 icon rail，需要时展开）
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   // 监控设置
   const { settings, saveSettings } = useMonitorSettings();
 
@@ -47,11 +47,17 @@ function App() {
 
   return (
     <ThemeProvider>
-    <div className="h-screen flex flex-col" style={{ backgroundColor: 'var(--color-bg-main)' }}>
-      {/* 自定义标题栏（检查更新按钮为独立组件，自动检查逻辑在组件内） */}
+    {/* 根容器：半透明着色层 + 自身模糊，透出亚克力模糊后的桌面；
+        app-glow 彩色光晕叠在着色层上，为玻璃卡片提供可折射的背景 */}
+    <div className="h-screen flex flex-col relative app-tint">
+      <div className="app-glow" />
+      {/* 自定义标题栏（检查更新按钮为独立组件，自动检查逻辑在组件内）；
+          标题栏左侧按钮与侧栏共用同一个折叠状态 */}
       <TitleBar
         title={pageTitles[activeNav]}
         onOpenSettings={() => setSettingsOpen(true)}
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
       />
 
       {/* 主内容区域 */}
@@ -64,8 +70,8 @@ function App() {
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         />
 
-        {/* 页面内容 */}
-        <main className="flex-1 flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg-main)' }}>
+        {/* 页面内容（背景已由根容器的着色层与光晕负责） */}
+        <main className="flex-1 flex flex-col overflow-hidden">
           {renderPage()}
         </main>
       </div>

@@ -120,6 +120,13 @@ fn is_portable() -> bool {
         .unwrap_or(false)
 }
 
+/// 退出应用（侧栏退出按钮二次确认后调用）
+/// 真正退出进程，区别于标题栏关闭按钮的最小化到托盘
+#[tauri::command]
+fn exit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// 一键释放内存（通用）：清理待机列表 + 修剪闲置进程工作集
 #[tauri::command]
 async fn release_memory() -> Result<MemCleanResult, String> {
@@ -359,6 +366,7 @@ pub fn run() {
             get_hardware_overview,
             get_realtime_stats,
             release_memory,
+            exit_app,
             is_lhm_driver_missing,
             is_portable,
             get_monitor_settings,

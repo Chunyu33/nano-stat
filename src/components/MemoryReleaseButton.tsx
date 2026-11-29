@@ -69,7 +69,7 @@ export function MemoryReleaseButton() {
         onClick={() => void handleRelease()}
         disabled={releasing}
         title="清理系统缓存并回收闲置程序占用的内存"
-        className="flex items-center gap-2 rounded-lg transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-purple-400 bg-[var(--color-bg-input)] border border-[var(--color-border)] disabled:opacity-60 disabled:cursor-not-allowed"
+        className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-purple-400 bg-[var(--color-bg-input)] border border-[var(--color-border)] disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {releasing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eraser className="w-3.5 h-3.5" />}
         {releasing ? '释放中...' : '释放内存'}
@@ -83,7 +83,7 @@ export function MemoryReleaseButton() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.15 }}
-            className="fixed top-16 right-6 z-[100] px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg"
+            className="fixed top-16 right-6 z-[100] px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg backdrop-blur-xl"
             style={{ backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}
           >
             {toast}

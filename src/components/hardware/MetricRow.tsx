@@ -15,11 +15,13 @@ interface MetricRowProps {
   barPercent?: number;
   /** 进度条颜色 */
   barColor?: string;
+  /** 悬停提示（原生 title，解释指标含义） */
+  title?: string;
 }
 
-export function MetricRow({ label, value, color, barPercent, barColor }: MetricRowProps) {
+export function MetricRow({ label, value, color, barPercent, barColor, title }: MetricRowProps) {
   return (
-    <div>
+    <div title={title}>
       {/* 行主体：标签左、数值右，数值用等宽数字避免刷新时跳动 */}
       <div className="flex items-baseline justify-between mb-1">
         <span className="text-xs text-[var(--color-text-muted)]">{label}</span>

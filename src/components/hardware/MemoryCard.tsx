@@ -49,6 +49,17 @@ export function MemoryCard({ memory }: MemoryCardProps) {
           label="可用"
           value={`${(memory.available / 1024).toFixed(1)} GB`}
         />
+        {/* 提交内存：内存泄露诊断的关键指标，hover 提示含义 */}
+        {memory.commit_used != null && memory.commit_limit != null && (
+          <MetricRow
+            title="提交内存（Commit Charge）：所有程序向系统申请的虚拟内存总量（物理内存 + 页面文件）。它只增不减地反映内存泄露——若这个值每打一局就涨一截、逼近上限，说明该重启游戏了；逼近上限时程序会分配失败甚至崩溃。"
+            label="已提交"
+            value={`${(memory.commit_used / 1024).toFixed(1)} / ${(memory.commit_limit / 1024).toFixed(0)} GB`}
+            color={usageColor((memory.commit_used / memory.commit_limit) * 100)}
+            barPercent={(memory.commit_used / memory.commit_limit) * 100}
+            barColor={usageColor((memory.commit_used / memory.commit_limit) * 100)}
+          />
+        )}
       </div>
     </div>
   );

@@ -93,6 +93,11 @@ pub struct MemoryInfo {
     pub memory_type: Option<String>,
     /// 内存频率 (MHz)
     pub frequency: Option<u32>,
+    /// 提交内存已用 (MB)：所有进程申请的虚拟内存总量，泄露诊断的关键指标；
+    /// API 失败时为 None
+    pub commit_used: Option<u64>,
+    /// 提交内存上限 (MB)（物理内存 + 页面文件），逼近上限时程序会分配失败
+    pub commit_limit: Option<u64>,
 }
 
 /// 磁盘信息

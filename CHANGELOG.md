@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   colorful glows (both themes); hardware cards become compact metric rows with mini trend charts
   for double the information density; the sidebar becomes a floating glass dock with the theme
   toggle and collapse control moved to the title bar; quitting the app asks for confirmation.
+- **Committed-memory metric** — the memory card now shows the total virtual memory reserved by
+  all processes against its limit (hover for details); steady growth across match sessions
+  signals a leaking game.
 
 ### Fixed
 

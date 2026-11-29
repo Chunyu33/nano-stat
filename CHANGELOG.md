@@ -5,29 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-11-29
 
 ### Added
 
-- **One-click memory release** — a new button in the hardware page toolbar that clears the
-  system cache and reclaims memory held by idle apps, handy when RAM fills up
-  after long gaming sessions without a restart.
-- **Automatic memory release** — a new setting with a trigger threshold: release runs
-  automatically whenever free memory drops below it (at most once every 10 minutes to avoid
-  stutter from repeated cleanup); off by default.
-- **Desktop-tool UI refresh** — hardware cards become compact metric rows with mini trend charts,
-  fitting more information per screen; values use a monospaced face so they stop jittering on
-  refresh; usage/temperature share one green-orange-red threshold palette; tighter radii and
-  spacing with the sidebar collapsed to an icon rail by default for a native desktop feel.
-- **Liquid-glass UI** — the window now uses the system acrylic effect so the blurred desktop
-  shines through; every panel becomes translucent glass (backdrop refraction, top-edge highlight,
-  soft floating shadow) over slowly drifting colorful glows; both dark and light themes adapt.
+- **One-click / automatic memory release** — clear the system cache and reclaim memory held by
+  idle apps from the toolbar when RAM fills up after long gaming sessions; optionally automated
+  with a free-memory threshold (off by default).
+- **Liquid-glass UI refresh** — system acrylic window with translucent glass panels over drifting
+  colorful glows (both themes); hardware cards become compact metric rows with mini trend charts
+  for double the information density; the sidebar becomes a floating glass dock with the theme
+  toggle and collapse control moved to the title bar; quitting the app asks for confirmation.
 
 ### Fixed
 
-- FPS smart fallback never took effect: when the foreground app emits no frames (e.g. browsers)
-  the overlay showed 0; it now correctly falls back to the desktop-wide frame rate and returns
-  to per-game precision once a game is in the foreground.
+- A batch of backend issues: FPS smart fallback never taking effect (0 FPS on frame-less
+  foreground apps), memory release trimming system processes, and cache cleanup causing
+  system-wide stutter when running elevated.
 
 ## [1.2.0] - 2026-08-11
 

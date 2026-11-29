@@ -16,7 +16,6 @@
 //! 注意：ETW 实时监听需要管理员权限（或 Performance Log Users 组成员）。
 
 use std::ffi::c_void;
-use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -100,9 +99,14 @@ const MAX_FRAME_SAMPLES: usize = 2048;
 /// 计算 1% Low 所需的最少帧数（帧太少时百分位无统计意义）
 const MIN_FRAME_SAMPLES: usize = 20;
 
-/// 目标进程的帧时间戳环形缓冲（Instant，Windows 底层即 QPC，由 ETW 回调写入）
-/// 只记录通过 PID 过滤后的帧，保证 1% Low 只反映目标进程（游戏）的帧率波动
-static FRAME_TIMESTAMPS: Lazy<Mutex<VecDeque<Instant>>> = Lazy::new(|| Mutex::new(VecDeque::new()));
+/// 帧时间戳环形缓冲（无锁：原子数组 + 序号游标，ETW 回调每帧写入）
+/// 只记录通过 PID 过滤后的帧，保证 1% Low 只反映目标进程（游戏）的帧率波动。
+/// 存储值为相对 FRAME_START 的微秒数（u64），写入顺序即时序顺序
+static FRAME_START: Lazy<Instant> = Lazy::new(Instant::now);
+static FRAME_RING: Lazy<Vec<AtomicU64>> =
+    Lazy::new(|| (0..MAX_FRAME_SAMPLES).map(|_| AtomicU64::new(0)).collect());
+/// 已写入的帧总数（同时作为写游标；重置窗口时归零）
+static FRAME_HEAD: AtomicU64 = AtomicU64::new(0);
 
 /// ETW 事件回调（在 ProcessTrace 的线程上执行，要求极快返回）
 unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
@@ -135,25 +139,24 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
 
     shared.present_count.fetch_add(1, Ordering::Relaxed);
 
-    // 记录帧时间戳（Instant 底层是 QPC，开销 ~20ns，每帧一次可忽略）：
-    // 回调要求极快返回，这里只做一次环形缓冲追加（满则丢弃最旧一帧）
-    if let Ok(mut stamps) = FRAME_TIMESTAMPS.lock() {
-        if stamps.len() >= MAX_FRAME_SAMPLES {
-            stamps.pop_front();
-        }
-        stamps.push_back(Instant::now());
-    }
+    // 记录帧时间戳（无锁环形缓冲，两次原子操作，开销 ~10ns，回调要求极快返回）：
+    // fetch_add 取序号，再写入该序号槽位（相对 FRAME_START 的微秒数）；
+    // 缓冲满后自然覆盖最旧一帧
+    let micros = FRAME_START.elapsed().as_micros() as u64;
+    let seq = FRAME_HEAD.fetch_add(1, Ordering::Relaxed);
+    FRAME_RING[(seq as usize) % MAX_FRAME_SAMPLES].store(micros, Ordering::Relaxed);
 }
 
 /// 重置统计窗口：清零计数、重置窗口起点、清空结算结果与帧时间缓冲。
 /// 在目标进程切换、进入/退出回退时调用，避免跨目标的脏数据混算
 fn reset_stats_window() {
     SHARED.present_count.store(0, Ordering::Relaxed);
-    *WINDOW_START.lock().unwrap() = Instant::now();
-    *SHARED.last_fps.lock().unwrap() = None;
-    *SHARED.last_fps_1pct.lock().unwrap() = None;
-    *SHARED.last_frame_time.lock().unwrap() = None;
-    FRAME_TIMESTAMPS.lock().unwrap().clear();
+    *WINDOW_START.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    *SHARED.last_fps.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *SHARED.last_fps_1pct.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *SHARED.last_frame_time.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    // 环形缓冲清空 = 游标归零（旧槽位不再被读取）
+    FRAME_HEAD.store(0, Ordering::Relaxed);
 }
 
 /// 设置目标进程（前台游戏），None 表示统计所有进程的 Present
@@ -178,14 +181,14 @@ pub fn set_target_pid(pid: Option<u32>) {
 
 /// 获取最近结算的 FPS
 pub fn get_fps() -> Option<f64> {
-    *SHARED.last_fps.lock().unwrap()
+    *SHARED.last_fps.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// 每秒结算 FPS（由 get_realtime_stats 周期性调用）
 pub fn settle_fps() {
     let now = Instant::now();
     let elapsed = {
-        let mut window_start = WINDOW_START.lock().unwrap();
+        let mut window_start = WINDOW_START.lock().unwrap_or_else(|e| e.into_inner());
         let elapsed = now.duration_since(*window_start);
         if elapsed >= Duration::from_secs(1) {
             *window_start = now;
@@ -197,7 +200,7 @@ pub fn settle_fps() {
 
     let count = SHARED.present_count.swap(0, Ordering::Relaxed);
     let fps = count as f64 / elapsed.as_secs_f64();
-    *SHARED.last_fps.lock().unwrap() = Some(fps);
+    *SHARED.last_fps.lock().unwrap_or_else(|e| e.into_inner()) = Some(fps);
 
     // 智能回退：前台进程连续 3 秒无帧（如浏览器渲染在 GPU 子进程）时，
     // 回退为统计所有进程的 Present，保证桌面场景 FPS 始终有值。
@@ -226,30 +229,43 @@ pub fn settle_fps() {
     let target = SHARED.target_pid.load(Ordering::Relaxed);
     if target != 0 {
         let (fps_1pct, frame_time) = compute_frame_stats();
-        *SHARED.last_fps_1pct.lock().unwrap() = fps_1pct;
-        *SHARED.last_frame_time.lock().unwrap() = frame_time;
+        *SHARED.last_fps_1pct.lock().unwrap_or_else(|e| e.into_inner()) = fps_1pct;
+        *SHARED.last_frame_time.lock().unwrap_or_else(|e| e.into_inner()) = frame_time;
     } else {
-        *SHARED.last_fps_1pct.lock().unwrap() = None;
-        *SHARED.last_frame_time.lock().unwrap() = None;
+        *SHARED.last_fps_1pct.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *SHARED.last_frame_time.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
 
-/// 从帧时间戳缓冲计算 1% Low FPS 与平均帧时间 (ms)
+/// 从帧时间环形缓冲计算 1% Low FPS 与平均帧时间 (ms)
 ///
 /// 1% Low 定义（PresentMon 惯例）：帧时间升序排序后取 99 百分位
 /// （即最慢的 1% 帧的帧时间），再换算为 FPS = 1000 / 帧时间。
 /// 帧数不足或帧时间异常（≤0.5ms 或 ≥1000ms）时返回 None。
 fn compute_frame_stats() -> (Option<f64>, Option<f64>) {
-    let stamps = FRAME_TIMESTAMPS.lock().unwrap();
-    if stamps.len() < MIN_FRAME_SAMPLES {
+    // 读取已写入帧总数。写入序为 fetch_add 后写槽位，因此读到 head=H 时
+    // 只有序号 ≤ H-2 的槽位保证已写入（H-1 可能正在写入），有效读取区间再减一
+    let head = FRAME_HEAD.load(Ordering::Relaxed);
+    if head < 2 {
+        return (None, None);
+    }
+    let usable = ((head - 1) as usize).min(MAX_FRAME_SAMPLES);
+    if usable < MIN_FRAME_SAMPLES {
         return (None, None);
     }
 
-    // 相邻帧间隔 → 毫秒（Instant 差值）
-    let mut diffs: Vec<f64> = stamps
-        .iter()
-        .zip(stamps.iter().skip(1))
-        .map(|(&a, &b)| b.duration_since(a).as_secs_f64() * 1000.0)
+    // 按写入顺序取最近 usable 帧（微秒数，时序递增），换算成相邻帧间隔 (ms)
+    let start = (head - 1) as usize - usable;
+    let mut values = Vec::with_capacity(usable);
+    for seq in start..(head as usize - 1) {
+        values.push(FRAME_RING[seq % MAX_FRAME_SAMPLES].load(Ordering::Relaxed) as f64);
+    }
+
+    // 相邻帧间隔 → 毫秒（微秒差 / 1000）；乱序（理论上不该发生）丢弃
+    let mut diffs: Vec<f64> = values
+        .windows(2)
+        .map(|w| (w[1] - w[0]) / 1000.0)
+        .filter(|d| *d > 0.0)
         .collect();
 
     if diffs.len() < MIN_FRAME_SAMPLES {
@@ -280,12 +296,12 @@ fn compute_frame_stats() -> (Option<f64>, Option<f64>) {
 
 /// 获取最近结算的 1% Low FPS
 pub fn get_fps_1pct() -> Option<f64> {
-    *SHARED.last_fps_1pct.lock().unwrap()
+    *SHARED.last_fps_1pct.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// 获取最近结算的平均帧时间 (ms)
 pub fn get_frame_time() -> Option<f64> {
-    *SHARED.last_frame_time.lock().unwrap()
+    *SHARED.last_frame_time.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// 启动 ETW FPS 监听（幂等）

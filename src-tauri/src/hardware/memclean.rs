@@ -80,7 +80,7 @@ const CRITICAL_PROCESS_NAMES: &[&str] = &[
 /// 获取当前可用内存（MB）。自动释放线程用轻量判断是否达到触发阈值，
 /// 避免每次都执行完整的清理流程
 pub fn available_memory_mb() -> u64 {
-    let mut sys = SYSTEM.lock().unwrap();
+    let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
     sys.refresh_memory();
     sys.available_memory() / (1024 * 1024)
 }
@@ -95,20 +95,29 @@ pub fn run_release() -> MemCleanResult {
     // 步骤 2：先采样一次进程 CPU 使用率（基准），稍后再采样一次才能得到真实使用率，
     // 以此区分"久未使用"的闲置进程与正在活跃的进程
     {
-        let mut sys = SYSTEM.lock().unwrap();
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
         sys.refresh_processes(ProcessesToUpdate::All, true);
     }
     std::thread::sleep(CPU_SAMPLE_DELAY);
 
     // 步骤 3：记录释放前的可用内存
     let available_before_mb = {
-        let mut sys = SYSTEM.lock().unwrap();
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
         sys.refresh_memory();
         sys.available_memory() / (1024 * 1024)
     };
 
     // 步骤 4：清理待机列表（最大的回收来源，通常是文件缓存与换出页）
-    let standby_purged = privileges_ok && purge_standby_list().is_ok();
+    // 失败原因透出（如 NTSTATUS 文本），让 UI 能区分"权限不足"与"系统拒绝"
+    let mut error: Option<String> = None;
+    let standby_purged = privileges_ok
+        && match purge_standby_list() {
+            Ok(()) => true,
+            Err(e) => {
+                error.get_or_insert(e);
+                false
+            }
+        };
 
     // 步骤 5：修剪工作集
     // 游戏在前台时不使用全局修剪（它会把前台游戏的页也压出去，导致下一次
@@ -118,8 +127,12 @@ pub fn run_release() -> MemCleanResult {
     let mut working_sets_emptied = false;
     let mut processes_trimmed: u32 = 0;
     if privileges_ok && !game::is_game_active() {
-        if purge_working_sets().is_ok() {
-            working_sets_emptied = true;
+        match purge_working_sets() {
+            Ok(()) => working_sets_emptied = true,
+            // 待机列表已成功时保留其错误为空，这里记录工作集修剪的失败原因
+            Err(e) => {
+                error.get_or_insert(e);
+            }
         }
     }
     if !working_sets_emptied {
@@ -129,7 +142,7 @@ pub fn run_release() -> MemCleanResult {
     // 步骤 6：等待内核完成记账后测量释放效果
     std::thread::sleep(SETTLE_DELAY);
     let available_after_mb = {
-        let mut sys = SYSTEM.lock().unwrap();
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
         sys.refresh_memory();
         sys.available_memory() / (1024 * 1024)
     };
@@ -147,6 +160,7 @@ pub fn run_release() -> MemCleanResult {
         processes_trimmed,
         // 待机列表没清成功基本就是权限不足（非管理员运行），给 UI 一个提示依据
         needs_admin: !standby_purged,
+        error,
     }
 }
 
@@ -260,7 +274,7 @@ fn trim_idle_processes(foreground_pid: Option<u32>) -> u32 {
 
     // 锁内完成候选筛选（快），修剪调用在锁外执行（慢）
     let candidate_pids: Vec<u32> = {
-        let mut sys = SYSTEM.lock().unwrap();
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
         sys.refresh_processes(ProcessesToUpdate::All, true);
 
         sys.processes()

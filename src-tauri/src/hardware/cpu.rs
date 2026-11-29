@@ -103,7 +103,7 @@ pub fn get_cpu_temperature() -> Option<f32> {
 fn get_wmi_temperature() -> Option<f32> {
     // 检查缓存是否仍然有效
     {
-        let cache = TEMP_CACHE.lock().ok()?;
+        let cache = TEMP_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if cache.timestamp.elapsed() < cache.retry_interval {
             return cache.value;
         }
@@ -113,7 +113,7 @@ fn get_wmi_temperature() -> Option<f32> {
     let value = query_cpu_temperature();
     
     // 更新缓存：查询成功用 5 秒间隔，失败用 60 秒间隔（避免反复慢查询）
-    if let Ok(mut cache) = TEMP_CACHE.lock() {
+    if let Ok(mut cache) = TEMP_CACHE.lock().map_err(|e| e.into_inner()) {
         cache.timestamp = Instant::now();
         cache.value = value;
         cache.retry_interval = if value.is_some() {

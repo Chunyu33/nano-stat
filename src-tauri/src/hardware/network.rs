@@ -43,7 +43,7 @@ static REALTIME_NET: Lazy<Mutex<Option<RealtimeNetCache>>> = Lazy::new(|| Mutex:
 /// 获取网络信息
 pub fn get_network_info(_sys: &System) -> NetworkInfo {
     let networks = Networks::new_with_refreshed_list();
-    let mut last_data = LAST_NETWORK_DATA.lock().unwrap();
+    let mut last_data = LAST_NETWORK_DATA.lock().unwrap_or_else(|e| e.into_inner());
     let now = std::time::Instant::now();
     let elapsed = now.duration_since(last_data.timestamp).as_secs_f64();
     
@@ -87,7 +87,7 @@ pub fn get_network_info(_sys: &System) -> NetworkInfo {
 /// 使用独立于概览路径的采集器与基准时间戳：概览刷新（低频）插队采样时
 /// 不会缩小时内速率的时间分母，避免速率毛刺
 pub fn get_network_stats() -> NetworkStats {
-    let mut guard = REALTIME_NET.lock().unwrap();
+    let mut guard = REALTIME_NET.lock().unwrap_or_else(|e| e.into_inner());
     let cache = guard.get_or_insert_with(|| RealtimeNetCache {
         networks: Networks::new_with_refreshed_list(),
         timestamp: std::time::Instant::now(),

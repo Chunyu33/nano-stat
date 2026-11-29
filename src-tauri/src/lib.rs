@@ -76,7 +76,7 @@ static LAST_AUTO_CLEAN_MS: AtomicI64 = AtomicI64::new(0);
 /// 自动内存释放轮询：由后台线程每 5 秒调用一次，
 /// 只做轻量阈值检查，达标后才执行完整释放流程
 fn auto_clean_tick() {
-    let settings = MONITOR_SETTINGS.lock().unwrap().clone();
+    let settings = MONITOR_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if !settings.auto_clean_enabled {
         return;
     }
@@ -147,15 +147,19 @@ fn exit_app(app: tauri::AppHandle) {
 async fn release_memory() -> Result<MemCleanResult, String> {
     // 清理含 CPU 采样与内核记账等待，总耗时约 1 秒；
     // 放入阻塞线程池执行，避免占用异步运行时影响其他 command
-    tauri::async_runtime::spawn_blocking(hardware::memclean::run_release)
+    let result = tauri::async_runtime::spawn_blocking(hardware::memclean::run_release)
         .await
-        .map_err(|e| format!("内存释放任务失败: {}", e))
+        .map_err(|e| format!("内存释放任务失败: {}", e))?;
+    // 手动释放也计入自动释放的冷却：刚清完时可用内存充足，
+    // 自动释放不应紧接着又触发一遍
+    LAST_AUTO_CLEAN_MS.store(chrono::Utc::now().timestamp_millis(), Ordering::Relaxed);
+    Ok(result)
 }
 
 /// 获取当前监控设置
 #[tauri::command]
 fn get_monitor_settings() -> MonitorSettings {
-    MONITOR_SETTINGS.lock().unwrap().clone()
+    MONITOR_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// 更新监控设置
@@ -476,7 +480,7 @@ pub fn run() {
                 .build(app)?;
             
             // 如果设置中启用了游戏内监控，自动显示悬浮窗口
-            let settings = MONITOR_SETTINGS.lock().unwrap().clone();
+            let settings = MONITOR_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
             if settings.enabled {
                 let app_handle = app.handle().clone();
                 // 延迟一点启动，确保主窗口已经准备好

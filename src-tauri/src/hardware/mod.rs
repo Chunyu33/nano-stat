@@ -33,8 +33,11 @@ pub static SYSTEM: Lazy<Mutex<System>> = Lazy::new(|| {
 
 /// 获取完整的硬件概览信息
 pub fn get_hardware_overview() -> HardwareOverview {
-    let mut sys = SYSTEM.lock().unwrap();
-    sys.refresh_all();
+    let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
+    // 概览只需要 CPU（使用率/频率）与内存；磁盘/网络走各自的独立采集器，
+    // 不需要 refresh_all 的全量进程枚举（概览仅在首次/手动刷新时调用）
+    sys.refresh_cpu_all();
+    sys.refresh_memory();
     
     HardwareOverview {
         cpu: cpu::get_cpu_info(&sys),
@@ -51,7 +54,7 @@ pub fn get_realtime_stats() -> RealtimeStats {
     // 步骤 1：锁内只做 sysinfo 刷新与取值快照（毫秒级），
     // 避免与慢速查询（WMI/管道刷新/进程枚举）互相阻塞
     let (cpu_usage, cpu_frequency, memory_info, memory_usage) = {
-        let mut sys = SYSTEM.lock().unwrap();
+        let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
         // 实时监控只关心 CPU、内存的使用率，避免 refresh_all 的全量开销
         // （磁盘、进程等静态数据由 get_hardware_overview 负责）
         sys.refresh_cpu_usage();
@@ -72,8 +75,9 @@ pub fn get_realtime_stats() -> RealtimeStats {
     fps::set_target_pid(game::get_foreground_pid());
     fps::settle_fps();
 
-    // GPU 实时补充指标（NVML：显存/频率/功耗）
-    let (vram_used, vram_total, gpu_clock, gpu_power) = gpu::get_gpu_extra();
+    // GPU 实时指标：一次 NVML 会话取全量（使用率/温度/显存/频率/功耗），
+    // 避免每秒多次抢锁与重复查询
+    let gpu_rt = gpu::get_gpu_realtime();
 
     // 磁盘读写速率（MB/s）
     let disk_rates = disk::get_disk_rates();
@@ -88,12 +92,12 @@ pub fn get_realtime_stats() -> RealtimeStats {
         cpu_usage,
         cpu_temp,
         cpu_frequency,
-        gpu_usage: gpu::get_gpu_usage(),
-        gpu_temp: gpu::get_gpu_temperature(),
-        gpu_clock,
-        gpu_power,
-        vram_used,
-        vram_total,
+        gpu_usage: gpu_rt.usage,
+        gpu_temp: gpu_rt.temperature,
+        gpu_clock: gpu_rt.core_clock,
+        gpu_power: gpu_rt.power,
+        vram_used: gpu_rt.vram_used,
+        vram_total: gpu_rt.vram_total,
         memory_usage,
         memory_used: memory_info.used,
         memory_total: memory_info.total,

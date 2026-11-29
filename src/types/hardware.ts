@@ -240,6 +240,8 @@ export interface MemCleanResult {
   processes_trimmed: number;
   /** 是否需要管理员权限才能完全生效 */
   needs_admin: boolean;
+  /** 失败的具体原因（如系统拒绝的说明），为 null 表示无错误 */
+  error: string | null;
 }
 
 /** 监控设置 */

@@ -339,4 +339,6 @@ pub struct MemCleanResult {
     pub processes_trimmed: u32,
     /// 是否需要管理员权限才能完全生效（UI 据此提示）
     pub needs_admin: bool,
+    /// 失败的具体原因（如系统拒绝的 NTSTATUS 说明），供 UI 展示而非只给布尔
+    pub error: Option<String>,
 }

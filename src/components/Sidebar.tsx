@@ -38,6 +38,7 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
 
   return (
+    <>
     <aside
       onClick={() => {
         // 折叠时点击非菜单区域（品牌区/空白处）直接展开；
@@ -158,9 +159,12 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
         </button>
       </div>
 
-      {/* 退出确认弹窗 */}
-      <ExitConfirmDialog open={exitConfirmOpen} onOpenChange={setExitConfirmOpen} />
     </aside>
+
+    {/* 退出确认弹窗移出 aside：Radix Portal 的事件会沿 React 组件树冒泡，
+        放在 aside 内会让弹窗内的点击（取消/遮罩）触发"折叠时点击展开" */}
+    <ExitConfirmDialog open={exitConfirmOpen} onOpenChange={setExitConfirmOpen} />
+    </>
   );
 }
 

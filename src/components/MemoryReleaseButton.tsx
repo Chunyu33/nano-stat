@@ -51,8 +51,11 @@ export function MemoryReleaseButton() {
         // 释放量为 0 或负值（测量期间其他程序分配了内存）时如实提示
         showToast('已执行释放，当前没有多余可回收的内存');
       }
-      // 非管理员运行时待机列表清不掉，释放效果打折，提示用户原因
-      if (result.needs_admin) {
+      // 后端透出的具体失败原因（如系统拒绝的 NTSTATUS 说明）优先展示
+      if (result.error) {
+        showToast(`释放受限：${result.error}`);
+      } else if (result.needs_admin) {
+        // 非管理员运行时待机列表清不掉，释放效果打折，提示用户原因
         showToast('以管理员身份运行可释放更多内存');
       }
     } catch (err) {

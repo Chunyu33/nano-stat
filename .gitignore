@@ -14,9 +14,17 @@ dist-ssr
 # Tauri 生成目录（含本地密钥对，勿提交）
 .tauri/*.key
 
+.claude/
+.codex/
+.zwork/
+.workbuddy/
+
+
 # .NET build artifacts (lhm-bridge)
 src-tauri/lhm-bridge/bin/
 src-tauri/lhm-bridge/obj/
+# 根目录散落的桥接构建产物（正式产物在 src-tauri/lhm-bridge/bin/，勿提交）
+/lhm-bridge/
 
 # Editor directories and files
 .vscode/*

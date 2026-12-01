@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { getMonitorSettings, updateMonitorSettings } from '../api/hardware';
 import type { MonitorSettings } from '../types/hardware';
 
@@ -68,6 +69,17 @@ export function useMonitorSettings(): UseMonitorSettingsResult {
   useEffect(() => {
     void refreshSettings();
   }, [refreshSettings]);
+
+  // 设置弹窗保存后后端会广播 settings-changed，本 hook 的每个实例（App 与首页等）
+  // 监听此事件保持同步，否则首页读到的刷新间隔会一直是加载时的旧值
+  useEffect(() => {
+    const unlistenPromise = listen<MonitorSettings>('settings-changed', event => {
+      setSettings(event.payload);
+    });
+    return () => {
+      unlistenPromise.then(unlisten => unlisten()).catch(() => {});
+    };
+  }, []);
 
   // 保存设置
   const saveSettings = useCallback(async (newSettings: MonitorSettings) => {

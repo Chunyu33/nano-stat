@@ -6,7 +6,6 @@
 import { useState } from 'react';
 import { Minus, Square, X, Settings, PanelLeftClose, PanelLeftOpen, Sun, Moon, Laptop } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { UpdateButton } from './UpdateButton';
 import { useTheme, type ThemeMode } from '../hooks/useTheme';
 
 interface TitleBarProps {
@@ -116,9 +115,6 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
         >
           <ThemeIcon className="w-4 h-4" />
         </button>
-
-        {/* 检查更新按钮（自包含组件：点击检查更新 / 便携版弹下载渠道；自动检查由 App 静默实例负责） */}
-        <UpdateButton variant="icon" autoCheck={false} />
 
         {/* 设置按钮 */}
         <button

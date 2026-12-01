@@ -38,6 +38,9 @@
   --color-danger: #ef4444;
   --color-info: #3b82f6;
 
+  /* 内存释放按钮的强调色：暗色下用亮紫，在深色玻璃上保持对比 */
+  --color-memory-accent: #d8b4fe;
+
   /* 彩色光晕：暗色下提高不透明度，避免玻璃背景发黑发闷 */
   --glow-1: rgba(16, 185, 129, 0.20);
   --glow-2: rgba(59, 130, 246, 0.16);
@@ -78,6 +81,9 @@
   --color-warning: #d97706;
   --color-danger: #dc2626;
   --color-info: #2563eb;
+
+  /* 内存释放按钮的强调色：亮紫在白色玻璃上看不清，改用深紫保证可读 */
+  --color-memory-accent: #7e22ce;
 
   /* 彩色光晕：亮色下低不透明度，保持通透 */
   --glow-1: rgba(16, 185, 129, 0.12);

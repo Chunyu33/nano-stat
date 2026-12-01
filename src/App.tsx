@@ -51,7 +51,7 @@ function App() {
         app-glow 彩色光晕叠在着色层上，为玻璃卡片提供可折射的背景 */}
     <div className="h-screen flex flex-col relative app-tint">
       <div className="app-glow" />
-      {/* 自定义标题栏（检查更新按钮为独立组件，自动检查逻辑在组件内）；
+      {/* 自定义标题栏；
           标题栏左侧按钮与侧栏共用同一个折叠状态 */}
       <TitleBar
         title={pageTitles[activeNav]}
@@ -84,7 +84,7 @@ function App() {
         onSave={saveSettings}
       />
 
-      {/* 静默更新检查：标题栏已有手动检查按钮，此处仅负责启动后自动检查（有更新才弹窗） */}
+      {/* 静默更新检查：手动检查入口在「关于」页，此处仅负责启动后自动检查（有更新才弹窗） */}
       <UpdateButton variant="silent" autoCheck />
     </div>
     </ThemeProvider>

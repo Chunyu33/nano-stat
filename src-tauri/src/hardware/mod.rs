@@ -85,8 +85,8 @@ pub fn get_realtime_stats() -> RealtimeStats {
     // CPU 温度：WMI 兕底查询冷启动可达百毫秒级，绝不能持 SYSTEM 锁执行
     let cpu_temp = cpu::get_cpu_temperature();
 
-    // 网络速率（独立基准，内部自行枚举网卡）
-    let network_stats = network::get_network_stats();
+    // 网络实时数据（独立基准，内部自行枚举网卡）：聚合速率 + 逐接口明细
+    let network_rt = network::get_network_realtime();
 
     RealtimeStats {
         cpu_usage,
@@ -101,7 +101,14 @@ pub fn get_realtime_stats() -> RealtimeStats {
         memory_usage,
         memory_used: memory_info.used,
         memory_total: memory_info.total,
-        network_stats,
+        // available 与提交内存每秒都已在 get_memory_info 中算出，顺手透传：
+        // 首页内存卡片靠这三个字段实时刷新，缺了面板数值就会停滞
+        memory_available: memory_info.available,
+        commit_used: memory_info.commit_used,
+        commit_limit: memory_info.commit_limit,
+        network_stats: network_rt.stats,
+        // 逐接口明细：首页网络卡片实时刷新的数据源（概览路径低频会停滞）
+        network: network_rt.info,
         disk_read_rate: disk_rates.map(|(r, _)| r),
         disk_write_rate: disk_rates.map(|(_, w)| w),
         is_game_active,

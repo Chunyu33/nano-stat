@@ -4,13 +4,16 @@
  */
 
 import { useHardwareData } from '../hooks/useHardwareData';
+import { useMonitorSettings } from '../hooks/useMonitorSettings';
 import { HardwareOverviewSection } from '../components/hardware/HardwareOverviewSection';
 import { CpuCard, GpuCard, MemoryCard, DiskCard, NetworkCard } from '../components/hardware';
 import { MemoryReleaseButton } from '../components/MemoryReleaseButton';
 import { Clock, RefreshCw } from 'lucide-react';
 
 export function HomePage() {
-  const { overview, realtime, cpuHistory, gpuHistory, loading, error, refresh } = useHardwareData(1000);
+  // 首页轮询间隔跟随设置里的「刷新间隔」（此前硬编码 1 秒，调整设置不生效）
+  const { settings } = useMonitorSettings();
+  const { overview, realtime, cpuHistory, gpuHistory, loading, error, refresh } = useHardwareData(settings.refresh_interval);
 
   // 概览中的静态信息 + 实时的使用率/温度（overview 只低频刷新，使用率须用实时数据）
   const liveCpu = overview
@@ -29,6 +32,26 @@ export function HomePage() {
       }
     : null;
 
+  // 实时内存数据：内存卡片与 CPU/GPU 卡片一致地每秒刷新。实时流每秒已带回
+  // 内存用量与提交内存，overview 仅首次/手动刷新时更新，直接用会让面板数值
+  // 停滞；memory_type/frequency 等静态信息仍取自 overview
+  const liveMemory = overview
+    ? {
+        ...overview.memory,
+        used: realtime?.memory_used ?? overview.memory.used,
+        available: realtime?.memory_available ?? overview.memory.available,
+        usage: realtime?.memory_usage ?? overview.memory.usage,
+        commit_used: realtime?.commit_used ?? overview.memory.commit_used,
+        commit_limit: realtime?.commit_limit ?? overview.memory.commit_limit,
+      }
+    : null;
+
+  // 左侧硬件概览面板与右侧卡片共用同一套实时合并结果，
+  // 概览里的处理器/显卡/内存行也保持每秒刷新
+  const liveOverview = overview
+    ? { ...overview, cpu: liveCpu!, gpu: liveGpu, memory: liveMemory! }
+    : null;
+
   // 获取当前时间
   const currentTime = new Date().toLocaleString('zh-CN', {
     year: 'numeric',
@@ -40,7 +63,7 @@ export function HomePage() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* 顶部状态栏 */}
+      {/* 顶部状态栏：时间与按钮在暗色下易被玻璃背景吃掉，文字与描边用亮一档的令牌 */}
       <div className="flex items-center justify-end px-6 py-3 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-4">
           {loading && (
@@ -49,7 +72,7 @@ export function HomePage() {
               加载中...
             </span>
           )}
-          <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
+          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Clock className="w-4 h-4" />
             <span>{currentTime}</span>
           </div>
@@ -57,7 +80,7 @@ export function HomePage() {
           <MemoryReleaseButton />
           <button
             onClick={refresh}
-            className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-secondary)] bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+            className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-primary)] bg-[var(--color-bg-input)] border border-[var(--color-border-light)]"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             刷新
@@ -79,7 +102,7 @@ export function HomePage() {
         <div className="grid grid-cols-[280px_1fr] gap-3" style={{ minHeight: '100%' }}>
           {/* 左侧：硬件概览 */}
           <div>
-            <HardwareOverviewSection data={overview} />
+            <HardwareOverviewSection data={liveOverview} />
           </div>
 
           {/* 右侧：详细信息卡片列（三行：CPU/GPU、内存/磁盘均分剩余高度，网络整行自适应；
@@ -111,7 +134,7 @@ export function HomePage() {
             <div className="grid grid-cols-2 gap-3">
               {overview ? (
                 <>
-                  <MemoryCard memory={overview.memory} />
+                  <MemoryCard memory={liveMemory!} />
                   <DiskCard
                     disks={overview.disks}
                     readRate={realtime?.disk_read_rate ?? null}
@@ -132,7 +155,7 @@ export function HomePage() {
 
             {/* 行 3：网络卡片 - 整行 */}
             {overview ? (
-              <NetworkCard network={overview.network} />
+              <NetworkCard network={realtime?.network ?? overview.network} />
             ) : (
               <div className="card p-5 animate-pulse">
                 <div className="h-40 bg-gray-700/50 rounded-lg"></div>

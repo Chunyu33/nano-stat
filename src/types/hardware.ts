@@ -167,8 +167,16 @@ export interface RealtimeStats {
   memory_used: number;
   /** 内存总量 (MB) */
   memory_total: number;
+  /** 内存可用 (MB) */
+  memory_available: number;
+  /** 提交内存已用 (MB)，API 失败时为 null */
+  commit_used: number | null;
+  /** 提交内存上限 (MB) */
+  commit_limit: number | null;
   /** 网络统计 */
   network_stats: NetworkStats;
+  /** 逐接口网络明细（首页网络卡片实时刷新的数据源） */
+  network: NetworkInfo;
   /** 磁盘读速率 (MB/s) */
   disk_read_rate: number | null;
   /** 磁盘写速率 (MB/s) */

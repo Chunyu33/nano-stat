@@ -67,12 +67,13 @@ export function MemoryReleaseButton() {
 
   return (
     <>
-      {/* 工具栏按钮：与"刷新"按钮同风格，紫色呼应内存卡片的主题色 */}
+      {/* 工具栏按钮：与"刷新"按钮同风格，紫色呼应内存卡片的主题色；
+          强调色走主题令牌——亮色玻璃上淡紫看不清，深浅主题各自取可读的一档 */}
       <button
         onClick={() => void handleRelease()}
         disabled={releasing}
         title="清理系统缓存并回收闲置程序占用的内存"
-        className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-purple-400 bg-[var(--color-bg-input)] border border-[var(--color-border)] disabled:opacity-60 disabled:cursor-not-allowed"
+        className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-memory-accent)] bg-[var(--color-bg-input)] border border-[var(--color-border-light)] disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {releasing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eraser className="w-3.5 h-3.5" />}
         {releasing ? '释放中...' : '释放内存'}

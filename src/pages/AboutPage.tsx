@@ -4,9 +4,10 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Github, Heart, Mail, Coffee, X, Video, Tv } from 'lucide-react';
+import { Github, Heart, Mail, Coffee, X, Video, Tv, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppVersion } from '../hooks/useAppVersion';
+import { UpdateButton } from '../components/UpdateButton';
 import wechatQr from '../assets/r_wechat_qr.jpg';
 import alipayQr from '../assets/r_alipay_qr.jpg';
 import avatar from '../assets/avatar.png';
@@ -58,13 +59,26 @@ export function AboutPage() {
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">最近更新</p>
-              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-11-29</p>
+              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-12-01</p>
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">许可证</p>
               <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">MIT</p>
             </div>
           </div>
+        </div>
+
+        {/* 版本与更新：手动检查更新入口（此前放在标题栏图标上，容易误当成刷新数据） */}
+        <div className="card p-5 mb-6">
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-2 flex items-center gap-2">
+            <RefreshCw className="w-4 h-4 text-emerald-400" />
+            版本更新
+          </h2>
+          <p className="text-[13px] text-[var(--color-text-muted)] mb-4">
+            手动检查新版本，检测到更新后可直接下载安装；应用启动时也会自动检查一次。
+          </p>
+          {/* 按钮撑满卡片宽度（full 形态本身 w-full，不再限宽） */}
+          <UpdateButton variant="full" autoCheck={false} />
         </div>
 
         {/* 开发者信息 */}

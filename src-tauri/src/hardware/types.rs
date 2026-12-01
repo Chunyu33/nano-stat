@@ -168,8 +168,16 @@ pub struct RealtimeStats {
     pub memory_used: u64,
     /// 内存总量 (MB)
     pub memory_total: u64,
+    /// 内存可用 (MB)：get_memory_info 每秒已在计算，此前被丢弃导致首页内存面板数值停滞
+    pub memory_available: u64,
+    /// 提交内存已用 (MB)：透传供首页内存卡片实时展示
+    pub commit_used: Option<u64>,
+    /// 提交内存上限 (MB)
+    pub commit_limit: Option<u64>,
     /// 网络统计
     pub network_stats: NetworkStats,
+    /// 逐接口网络明细：首页网络卡片实时刷新的数据源
+    pub network: NetworkInfo,
     /// 磁盘读速率 (MB/s)
     pub disk_read_rate: Option<f64>,
     /// 磁盘写速率 (MB/s)
@@ -195,6 +203,16 @@ pub struct NetworkStats {
     pub upload_rate: f64,
     /// 延迟 (ms)
     pub latency: Option<f64>,
+}
+
+/// 实时网络数据包：聚合速率供悬浮窗使用，逐接口明细供首页网络卡片实时刷新
+///（概览路径低频，直接用会让首页网络速率停留在旧值）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NetworkRealtime {
+    /// 聚合上下行速率
+    pub stats: NetworkStats,
+    /// 逐接口明细（累计流量 + 实时速率）
+    pub info: NetworkInfo,
 }
 
 /// 监控设置

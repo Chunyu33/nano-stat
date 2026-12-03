@@ -1,6 +1,6 @@
 [package]
 name = "nanostat"
-version = "1.3.1"
+version = "1.4.0"
 description = "NanoStat - lightweight hardware monitor with in-game overlay"
 authors = ["Evan Lau"]
 edition = "2021"

@@ -24,30 +24,53 @@ import { useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getFloatballStats, releaseMemory, saveFloatballPosition } from '../api/hardware';
 import { THEME_STORAGE_KEY, type ThemeMode } from '../hooks/useTheme';
+import { getLanguage, t, useT, type Lang } from '../i18n';
+import { memcleanErrorText } from '../i18n/errors';
+
+/* ============ 语言相关字体栈（Canvas 不走 CSS，需单独按语言取） ============ */
+
+const FONT_STACKS: Record<Lang, string> = {
+  'zh-CN': '"Segoe UI", "Microsoft YaHei", sans-serif',
+  'zh-TW': '"Segoe UI", "Microsoft JhengHei", "Microsoft YaHei", sans-serif',
+  en: '"Segoe UI", "Microsoft YaHei", sans-serif',
+  ja: '"Segoe UI", "Yu Gothic UI", "Meiryo", "Microsoft YaHei", sans-serif',
+};
+
+/** 当前语言的字体栈：日文/繁中若用简中字体，字形会串味 */
+function uiFontStack(): string {
+  return FONT_STACKS[getLanguage()];
+}
 
 /* ============ 皮肤定义（方向 A 的深浅两版） ============ */
 
 interface BallSkin {
-  /** 玻璃球面：偏心径向渐变三档（左上亮 → 边缘暗） */
-  glassHi: string;
+  /** 玻璃球面：中心几乎透明 → 边缘实（桌面透过来才有玻璃感） */
+  glassCenter: string;
   glassMid: string;
-  glassLo: string;
-  /** 液体竖向渐变两档 */
-  liquidHi: string;
-  liquidLo: string;
-  /** 液面月牙高光及其辉光、液面下折射带 */
-  meniscus: string;
-  meniscusGlow: string;
-  band: string;
-  /** 内缘暗角（球面纵深）与左上柔光斑 */
+  glassEdge: string;
+  /** 边缘环（conic 渐变）：顶部强反光、底部弱反光、两侧几乎无 */
+  rimTop: string;
+  rimSide: string;
+  rimBottom: string;
+  /** 球面纵深暗角 */
   depth: string;
-  specHi: string;
-  /** 外圈描边与各文字色 */
-  ring: string;
+  /** 主高光（左上椭圆）与右下补光 */
+  specMain: string;
+  specSoft: string;
+  /** 液体三档渐变：色相由占用率决定（见 liquidHue），这里只给亮度/饱和度/透明度 */
+  liquidSat: number;
+  liquidLights: [number, number, number];
+  liquidAlphas: [number, number, number];
+  /** 液面亮线 + 辉光 + 液面下方表面亮层 */
+  meniscusLight: number;
+  surfaceSheen: string;
+  /** 液体内部散射光 */
+  liquidGlow: string;
+  /** 各文字色 */
   ink: string;
   inkShadow: string;
   inkSub: string;
-  /** 液体内文字色：读数随液面位置自适应切换（液体上用亮色才可读） */
+  /** 液体内文字色：读数随液面位置自适应切换 */
   liquidInk: string;
   liquidInkSub: string;
   bubble: string;
@@ -58,46 +81,55 @@ interface BallSkin {
 
 const SKINS: Record<'dark' | 'light', BallSkin> = {
   dark: {
-    glassHi: 'rgba(210, 225, 235, 0.10)',
-    glassMid: 'rgba(18, 24, 34, 0.72)',
-    glassLo: 'rgba(6, 9, 14, 0.92)',
-    liquidHi: 'rgba(16, 185, 129, 0.78)',
-    liquidLo: 'rgba(4, 90, 66, 0.94)',
-    meniscus: '#6ee7b7',
-    meniscusGlow: 'rgba(110, 231, 183, 0.75)',
-    band: 'rgba(167, 243, 208, 0.22)',
-    depth: 'rgba(2, 12, 9, 0.46)',
-    specHi: 'rgba(255, 255, 255, 0.16)',
-    ring: 'rgba(255, 255, 255, 0.26)',
+    // 暗色：球心保留一点蓝灰底（纯黑会显脏），边缘压深形成厚度
+    glassCenter: 'rgba(52, 72, 96, 0.26)',
+    glassMid: 'rgba(16, 26, 40, 0.44)',
+    glassEdge: 'rgba(4, 8, 13, 0.86)',
+    rimTop: 'rgba(255, 255, 255, 0.85)',
+    rimSide: 'rgba(255, 255, 255, 0.10)',
+    rimBottom: 'rgba(255, 255, 255, 0.34)',
+    depth: 'rgba(0, 0, 0, 0.46)',
+    specMain: 'rgba(255, 255, 255, 0.72)',
+    specSoft: 'rgba(140, 230, 200, 0.14)',
+    liquidSat: 82,
+    liquidLights: [62, 44, 26],
+    liquidAlphas: [0.84, 0.90, 0.96],
+    meniscusLight: 88,
+    surfaceSheen: 'rgba(190, 255, 230, 0.22)',
+    liquidGlow: 'rgba(167, 243, 208, 0.22)',
     ink: '#ffffff',
-    inkShadow: 'rgba(0, 0, 0, 0.45)',
-    inkSub: 'rgba(255, 255, 255, 0.78)',
+    inkShadow: 'rgba(0, 0, 0, 0.65)',
+    inkSub: 'rgba(255, 255, 255, 0.72)',
     liquidInk: '#ffffff',
-    liquidInkSub: 'rgba(255, 255, 255, 0.82)',
-    bubble: 'rgba(190, 255, 225, 0.5)',
+    liquidInkSub: 'rgba(255, 255, 255, 0.86)',
+    bubble: 'rgba(190, 255, 225, 0.45)',
     spin: 'rgba(255, 255, 255, 0.9)',
     floatInk: '#a7f3d0',
     toastInk: 'rgba(254, 202, 202, 0.95)',
   },
   light: {
-    // 浅色：玻璃转白，暗角换成蓝灰，文字转深色，液体压深保对比
-    glassHi: 'rgba(255, 255, 255, 0.55)',
-    glassMid: 'rgba(235, 240, 246, 0.66)',
-    glassLo: 'rgba(206, 214, 226, 0.84)',
-    liquidHi: 'rgba(5, 150, 105, 0.50)',
-    liquidLo: 'rgba(4, 108, 78, 0.78)',
-    meniscus: '#34d399',
-    meniscusGlow: 'rgba(52, 211, 153, 0.55)',
-    band: 'rgba(52, 211, 153, 0.22)',
-    depth: 'rgba(70, 90, 110, 0.30)',
-    specHi: 'rgba(255, 255, 255, 0.50)',
-    ring: 'rgba(15, 23, 42, 0.22)',
+    // 浅色：球心留一点透（能看到壁纸），但必须够白——深色壁纸下深色读数才不会糊掉
+    glassCenter: 'rgba(255, 255, 255, 0.38)',
+    glassMid: 'rgba(244, 248, 252, 0.54)',
+    glassEdge: 'rgba(190, 204, 220, 0.80)',
+    rimTop: 'rgba(255, 255, 255, 1)',
+    rimSide: 'rgba(255, 255, 255, 0.34)',
+    rimBottom: 'rgba(255, 255, 255, 0.70)',
+    depth: 'rgba(58, 78, 104, 0.24)',
+    specMain: 'rgba(255, 255, 255, 0.95)',
+    specSoft: 'rgba(120, 220, 190, 0.14)',
+    liquidSat: 84,
+    liquidLights: [52, 36, 22],
+    liquidAlphas: [0.58, 0.74, 0.86],
+    meniscusLight: 86,
+    surfaceSheen: 'rgba(255, 255, 255, 0.30)',
+    liquidGlow: 'rgba(255, 255, 255, 0.14)',
     ink: '#0b1220',
-    inkShadow: 'rgba(255, 255, 255, 0.55)',
-    inkSub: 'rgba(15, 23, 32, 0.72)',
+    inkShadow: 'rgba(255, 255, 255, 0.70)',
+    inkSub: 'rgba(15, 23, 32, 0.66)',
     liquidInk: '#ffffff',
-    liquidInkSub: 'rgba(255, 255, 255, 0.85)',
-    bubble: 'rgba(6, 95, 70, 0.45)',
+    liquidInkSub: 'rgba(255, 255, 255, 0.88)',
+    bubble: 'rgba(6, 95, 70, 0.40)',
     spin: 'rgba(15, 23, 32, 0.75)',
     floatInk: '#047857',
     toastInk: 'rgba(153, 27, 27, 0.92)',
@@ -193,6 +225,16 @@ function ballGeom(w: number, h: number): { cx: number; cy: number; r: number } {
   return { cx: w / 2, cy: h / 2, r: Math.min(w, h) / 2 - 3 };
 }
 
+/**
+ * 液体色相随占用率变化：翡翠绿(160°) → 琥珀(38°) → 警示红(0°)
+ * 70% 起离开绿色、90% 到正红——与应用里 warning/danger 的语义一致，
+ * 高占用时一眼看出该清理了
+ */
+function liquidHue(percent: number): number {
+  if (percent <= 70) return 160;
+  return Math.max(0, 160 - ((percent - 70) / 20) * 160);
+}
+
 /** 液面高度函数：基础高度 + 拖动倾斜 + 双正弦波（振幅随飞溅增大） */
 function surfaceYOf(s: SimState, w: number, h: number, x: number): number {
   const { cx, cy, r } = ballGeom(w, h);
@@ -251,11 +293,11 @@ function drawSim(ctx: CanvasRenderingContext2D, s: SimState, view: ViewState, w:
   ctx.clearRect(0, 0, w, h);
   const { cx, cy, r } = ballGeom(w, h);
 
-  // 1 球面基底：偏心径向渐变（左上受光、右下沉），替代 v1 平涂
-  const base = ctx.createRadialGradient(cx - r * 0.45, cy - r * 0.52, r * 0.1, cx, cy, r * 1.06);
-  base.addColorStop(0, skin.glassHi);
-  base.addColorStop(0.55, skin.glassMid);
-  base.addColorStop(1, skin.glassLo);
+  // 1 玻璃基底：球心几乎透明（透出桌面），边缘转实——这是"玻璃"与"实心球"的分界
+  const base = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.34, r * 0.04, cx, cy, r * 1.02);
+  base.addColorStop(0, skin.glassCenter);
+  base.addColorStop(0.6, skin.glassMid);
+  base.addColorStop(1, skin.glassEdge);
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fillStyle = base;
@@ -266,45 +308,77 @@ function drawSim(ctx: CanvasRenderingContext2D, s: SimState, view: ViewState, w:
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // 2 液体：沿液面函数逐列构建路径后填充
+  // 2 液体主体：液面亮 → 中部 → 底部深，三档才有体积；
+  //   色相跟着占用率走（绿 → 琥珀 → 红），亮度/透明度按主题定
+  const hue = liquidHue(view.percent);
+  const [lightTop, lightMid, lightDeep] = skin.liquidLights;
+  const [alphaTop, alphaMid, alphaDeep] = skin.liquidAlphas;
+  // 占用越高液体越实：高占用时红/琥珀才不会被桌面底色冲成粉色
+  const solidBoost = Math.min(view.percent / 100, 1) * 0.20;
   const surfaceBase = cy + r - 2 * r * s.level;
-  const liquidGrad = ctx.createLinearGradient(0, surfaceBase - 6, 0, cy + r);
-  liquidGrad.addColorStop(0, skin.liquidHi);
-  liquidGrad.addColorStop(1, skin.liquidLo);
-  ctx.beginPath();
-  ctx.moveTo(cx - r, cy + r);
-  for (let x = cx - r; x <= cx + r; x += 2) {
-    ctx.lineTo(x, surfaceYOf(s, w, h, x));
-  }
-  ctx.lineTo(cx + r, cy + r);
-  ctx.closePath();
+  const liquidGrad = ctx.createLinearGradient(0, surfaceBase - 4, 0, cy + r);
+  liquidGrad.addColorStop(0, `hsla(${hue}, ${skin.liquidSat}%, ${lightTop}%, ${Math.min(alphaTop + solidBoost, 1)})`);
+  liquidGrad.addColorStop(
+    0.42,
+    `hsla(${hue}, ${skin.liquidSat}%, ${lightMid}%, ${Math.min(alphaMid + solidBoost, 1)})`,
+  );
+  liquidGrad.addColorStop(
+    1,
+    `hsla(${hue}, ${skin.liquidSat}%, ${lightDeep}%, ${Math.min(alphaDeep + solidBoost, 1)})`,
+  );
+
+  const liquidPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy + r);
+    for (let x = cx - r; x <= cx + r; x += 2) {
+      ctx.lineTo(x, surfaceYOf(s, w, h, x));
+    }
+    ctx.lineTo(cx + r, cy + r);
+    ctx.closePath();
+  };
+  liquidPath();
   ctx.fillStyle = liquidGrad;
   ctx.fill();
 
-  // 3 液面月牙高光（微辉光）+ 下方折射亮带（暗示玻璃厚度）
+  // 3 液体内部散射光 + 液面下表面亮层（都裁在液体里，不污染玻璃上半部）
+  ctx.save();
+  liquidPath();
+  ctx.clip();
+  const glow = ctx.createRadialGradient(
+    cx - r * 0.18,
+    cy + r * 0.14,
+    r * 0.04,
+    cx - r * 0.18,
+    cy + r * 0.14,
+    r * 0.9,
+  );
+  glow.addColorStop(0, skin.liquidGlow);
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+
+  const sheen = ctx.createLinearGradient(0, surfaceBase - 2, 0, surfaceBase + 9);
+  sheen.addColorStop(0, skin.surfaceSheen);
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(cx - r, surfaceBase - 6, 2 * r, 18);
+  ctx.restore();
+
+  // 4 液面亮线（表面张力）+ 微辉光
   ctx.beginPath();
   for (let x = cx - r; x <= cx + r; x += 2) {
     const y = surfaceYOf(s, w, h, x);
     if (x === cx - r) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = skin.meniscus;
-  ctx.lineWidth = 1.5;
-  ctx.shadowColor = skin.meniscusGlow;
-  ctx.shadowBlur = 6;
+  ctx.strokeStyle = `hsla(${hue}, 88%, ${skin.meniscusLight}%, 0.95)`;
+  ctx.lineWidth = 1.4;
+  ctx.shadowColor = `hsla(${hue}, 92%, 62%, 0.80)`;
+  ctx.shadowBlur = 7;
   ctx.stroke();
   ctx.shadowBlur = 0;
-  ctx.beginPath();
-  for (let x = cx - r; x <= cx + r; x += 2) {
-    const y = surfaceYOf(s, w, h, x) + 2.5;
-    if (x === cx - r) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.strokeStyle = skin.band;
-  ctx.lineWidth = 3;
-  ctx.stroke();
 
-  // 4 气泡：液体区域内的上升空心圆
+  // 5 气泡：液体区域内的上升空心圆
   ctx.strokeStyle = skin.bubble;
   ctx.lineWidth = 1;
   for (const b of s.bubbles) {
@@ -313,20 +387,54 @@ function drawSim(ctx: CanvasRenderingContext2D, s: SimState, view: ViewState, w:
     ctx.stroke();
   }
 
-  // 5 内缘暗角（球面纵深）+ 左上柔光斑（玻璃反光）
-  const vignette = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r);
+  // 6 内缘暗角：球面纵深，只在最外圈压暗，中心保持通透
+  const vignette = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(0.82, 'rgba(0,0,0,0)');
+  vignette.addColorStop(0.8, 'rgba(0,0,0,0)');
   vignette.addColorStop(1, skin.depth);
   ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, w, h);
-  const spec = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.52, 1, cx - r * 0.42, cy - r * 0.52, r * 0.5);
-  spec.addColorStop(0, skin.specHi);
+  ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+
+  // 7 主高光：左上方斜椭圆，衰减快才像镜面反射（不是雾）
+  ctx.save();
+  ctx.translate(cx - r * 0.34, cy - r * 0.4);
+  ctx.rotate(-0.5);
+  ctx.scale(1, 0.58);
+  const spec = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.44);
+  spec.addColorStop(0, skin.specMain);
+  spec.addColorStop(0.5, 'rgba(255,255,255,0.06)');
   spec.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = spec;
-  ctx.fillRect(0, 0, w, h);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+  ctx.fill();
 
-  // 6 中心读数：释放中转圈，否则百分比 + 已用/总量。
+  // 7.1 镜面光点：玻璃球最有辨识度的特征，半径小、边缘硬，不能和柔光混在一起
+  const dot = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.15);
+  dot.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  dot.addColorStop(0.55, 'rgba(255, 255, 255, 0.35)');
+  dot.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = dot;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 8 右下补光：模拟环境光从另一侧穿过玻璃
+  const soft = ctx.createRadialGradient(
+    cx + r * 0.42,
+    cy + r * 0.52,
+    0,
+    cx + r * 0.42,
+    cy + r * 0.52,
+    r * 0.55,
+  );
+  soft.addColorStop(0, skin.specSoft);
+  soft.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = soft;
+  ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+
+  // 9 中心读数：释放中转圈，否则百分比 + 已用/总量。
   // 颜色随位置自适应：压在液体上用亮色，悬在玻璃上用深浅主题各自的可读色；
   // 字号随球径等比缩放（k = 相对 96px 基准球的缩放系数）
   ctx.textAlign = 'center';
@@ -340,15 +448,15 @@ function drawSim(ctx: CanvasRenderingContext2D, s: SimState, view: ViewState, w:
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = skin.inkSub;
-    ctx.font = `${Math.round(9 * k)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
-    ctx.fillText('释放中', cx, cy + 18 * k);
+    ctx.font = `${Math.round(9 * k)}px ${uiFontStack()}`;
+    ctx.fillText(t('floatball.releasing'), cx, cy + 18 * k);
   } else {
     const pctInLiquid = cy - 5 * k > surfaceMid;
     const subInLiquid = cy + 14 * k > surfaceMid;
     ctx.fillStyle = pctInLiquid ? skin.liquidInk : skin.ink;
-    ctx.font = `600 ${Math.round(21 * k)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+    ctx.font = `700 ${Math.round(21 * k)}px ${uiFontStack()}`;
     ctx.shadowColor = skin.inkShadow;
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = 6;
     ctx.fillText(`${view.percent}%`, cx, cy - 5 * k);
     ctx.shadowBlur = 0;
     ctx.fillStyle = subInLiquid ? skin.liquidInkSub : skin.inkSub;
@@ -366,20 +474,32 @@ function drawSim(ctx: CanvasRenderingContext2D, s: SimState, view: ViewState, w:
     ctx.globalAlpha = 1;
   }
 
-  // 释放受限/失败的短提示（底部，最多显示 3 秒）
+  // 释放受限/失败的短提示（底部，最多显示 3 秒）。
+  // 底部被圆形裁剪，可用宽度只有约球径一半，所以文案必须短（见各语言 floatball.*）
   if (view.toast && performance.now() < view.toast.until) {
     ctx.fillStyle = skin.toastInk;
-    ctx.font = `${Math.round(8.5 * k)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+    ctx.font = `${Math.round(8.5 * k)}px ${uiFontStack()}`;
     ctx.fillText(view.toast.text, cx, h - 10);
   }
 
   ctx.restore();
 
-  // 7 外圈：玻璃高光描边（分离度，深浅主题各自取色）
+  // 10 玻璃边缘环：conic 渐变让顶部强反光、底部弱反光、两侧几乎无——
+  //    这一圈是"玻璃厚度"的核心，均匀描边会让球看起来像塑料
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = skin.ring;
-  ctx.lineWidth = 1.5;
+  ctx.arc(cx, cy, r - 0.6, 0, Math.PI * 2);
+  if (typeof ctx.createConicGradient === 'function') {
+    const rim = ctx.createConicGradient(-Math.PI / 2, cx, cy);
+    rim.addColorStop(0, skin.rimTop);
+    rim.addColorStop(0.2, skin.rimSide);
+    rim.addColorStop(0.5, skin.rimBottom);
+    rim.addColorStop(0.8, skin.rimSide);
+    rim.addColorStop(1, skin.rimTop);
+    ctx.strokeStyle = rim;
+  } else {
+    ctx.strokeStyle = skin.rimSide;
+  }
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 }
 
@@ -437,7 +557,9 @@ export function FloatBall() {
   });
   const dragRef = useRef<{ startX: number; startY: number; dragging: boolean } | null>(null);
   const releasingRef = useRef(false);
-  const [hint, setHint] = useState('点击释放内存 · 拖动移动位置');
+  // 悬停提示：null 表示用默认文案（默认文案跟随语言，出错时才覆盖成本次的具体原因）
+  const [hint, setHint] = useState<string | null>(null);
+  const t = useT();
 
   // 主题皮肤：跟随应用深浅主题；变更同步给渲染循环（rAF 每帧读 ref，无需重启循环）
   const skin = useBallSkin();
@@ -576,20 +698,20 @@ export function FloatBall() {
         s.splash = clamp(Math.abs(s.level - newLevel) * 120 + 3, s.splash, 12);
         s.targetLevel = newLevel;
         view.floatText = { text: `-${(result.freed_mb / 1024).toFixed(1)}G`, until: performance.now() + 2500 };
-        setHint('点击释放内存 · 拖动移动位置');
+        setHint(null);
       } else {
-        view.floatText = { text: '没有可回收', until: performance.now() + 2200 };
+        view.floatText = { text: t('floatball.none'), until: performance.now() + 2200 };
       }
-      if (result.error) {
-        view.toast = { text: '释放受限', until: performance.now() + 3000 };
-        setHint(`释放受限：${result.error}`);
+      if (result.error || result.error_code) {
+        view.toast = { text: t('floatball.limited'), until: performance.now() + 3000 };
+        setHint(t('home.limited', { reason: memcleanErrorText(result.error_code, result.error) }));
       } else if (result.needs_admin) {
-        view.toast = { text: '需管理员权限', until: performance.now() + 3000 };
-        setHint('以管理员身份运行可释放更多内存');
+        view.toast = { text: t('floatball.admin'), until: performance.now() + 3000 };
+        setHint(t('home.adminHint'));
       }
     } catch (err) {
-      viewRef.current.toast = { text: '释放失败', until: performance.now() + 3000 };
-      setHint(`释放失败：${String(err)}`);
+      viewRef.current.toast = { text: t('floatball.failed'), until: performance.now() + 3000 };
+      setHint(t('home.failed', { reason: String(err) }));
     } finally {
       releasingRef.current = false;
       viewRef.current.releasing = false;
@@ -619,7 +741,7 @@ export function FloatBall() {
   return (
     <div
       className="fb-root"
-      title={hint}
+      title={hint ?? t('floatball.hint')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

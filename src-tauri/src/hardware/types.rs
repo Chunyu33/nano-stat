@@ -422,4 +422,8 @@ pub struct MemCleanResult {
     pub needs_admin: bool,
     /// 失败的具体原因（如系统拒绝的 NTSTATUS 说明），供 UI 展示而非只给布尔
     pub error: Option<String>,
+    /// 稳定的失败错误码（ntdll / missing / denied）：前端据此取本地化文案，
+    /// error 只作为兜底原文（旧前端不认这个字段也不受影响）
+    #[serde(default)]
+    pub error_code: Option<String>,
 }

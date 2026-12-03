@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { Cpu, Monitor, Info, Power } from 'lucide-react';
 import { ExitConfirmDialog } from './ExitConfirmDialog';
+import { useT } from '../i18n';
 
 /** 导航项类型 */
 type NavItem = 'hardware' | 'monitor' | 'about';
@@ -26,16 +27,23 @@ interface SidebarProps {
   onToggleCollapse: () => void;
 }
 
-/** 导航项配置 */
-const navItems: { id: NavItem; label: string; icon: typeof Cpu }[] = [
-  { id: 'hardware', label: '硬件信息', icon: Cpu },
-  { id: 'monitor', label: '游戏内监控', icon: Monitor },
-  { id: 'about', label: '关于', icon: Info },
+/** 导航项配置（文案在组件内按当前语言取） */
+const navItems: { id: NavItem; icon: typeof Cpu }[] = [
+  { id: 'hardware', icon: Cpu },
+  { id: 'monitor', icon: Monitor },
+  { id: 'about', icon: Info },
 ];
 
 export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }: SidebarProps) {
   // 退出确认弹窗开关：二次确认在弹窗内完成，按钮本身单击即弹窗
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  // 界面语言
+  const t = useT();
+  const navLabels: Record<NavItem, string> = {
+    hardware: t('nav.hardware'),
+    monitor: t('nav.monitor'),
+    about: t('nav.about'),
+  };
 
   return (
     <>
@@ -47,7 +55,7 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
           onToggleCollapse();
         }
       }}
-      title={collapsed ? '点击展开侧边栏' : undefined}
+      title={collapsed ? t('sidebar.expand') : undefined}
       style={{
         width: collapsed ? '64px' : '204px',
         // 悬浮 Dock：四周留出缝隙，露出背后的光晕与亚克力桌面
@@ -111,7 +119,7 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
                     e.stopPropagation();
                     onNavigate(item.id);
                   }}
-                  title={collapsed ? item.label : undefined}
+                  title={collapsed ? navLabels[item.id] : undefined}
                   className={isActive ? 'nav-item active' : 'nav-item'}
                   style={{
                     justifyContent: collapsed ? 'center' : 'flex-start',
@@ -131,7 +139,7 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {item.label}
+                      {navLabels[item.id]}
                     </span>
                   )}
                 </button>
@@ -154,10 +162,10 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
               ? { width: '32px', height: '32px', margin: '0 auto', borderRadius: '999px', padding: 0 }
               : undefined
           }
-          title="退出应用"
+          title={t('sidebar.exit')}
         >
           <Power style={{ width: '15px', height: '15px', flexShrink: 0 }} />
-          {!collapsed && <span>退出应用</span>}
+          {!collapsed && <span>{t('sidebar.exit')}</span>}
         </button>
       </div>
 

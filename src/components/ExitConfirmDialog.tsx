@@ -7,6 +7,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Power } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
+import { useT } from '../i18n';
 
 interface ExitConfirmDialogProps {
   /** 弹窗是否打开 */
@@ -24,6 +25,7 @@ const contentMotion = {
 };
 
 export function ExitConfirmDialog({ open, onOpenChange }: ExitConfirmDialogProps) {
+  const t = useT();
   // 确认退出：真正结束进程（区别于标题栏关闭按钮的最小化到托盘）
   const handleConfirmExit = async () => {
     try {
@@ -54,14 +56,14 @@ export function ExitConfirmDialog({ open, onOpenChange }: ExitConfirmDialogProps
                     <Power className="w-4 h-4 text-red-400" />
                   </div>
                   <Dialog.Title className="text-base font-semibold text-[var(--color-text-primary)]">
-                    退出应用
+                    {t('exit.title')}
                   </Dialog.Title>
                 </div>
 
                 {/* 正文 */}
                 <div className="px-5 py-4">
                   <p className="text-[13px] text-[var(--color-text-secondary)] leading-relaxed">
-                    确定要退出 NanoStat 吗？退出后需重新启动程序才能再次打开。
+                    {t('exit.body')}
                   </p>
                 </div>
 
@@ -71,13 +73,13 @@ export function ExitConfirmDialog({ open, onOpenChange }: ExitConfirmDialogProps
                     onClick={() => onOpenChange(false)}
                     className="px-5 py-2 text-[13px] font-medium text-[var(--color-text-secondary)] bg-transparent border border-[var(--color-border)] rounded-xl cursor-pointer transition-all hover:text-[var(--color-text-primary)]"
                   >
-                    取消
+                    {t('common.cancel')}
                   </button>
                   <button
                     onClick={() => void handleConfirmExit()}
                     className="px-5 py-2 text-[13px] font-semibold text-white bg-red-500 border-none rounded-xl cursor-pointer transition-all hover:bg-red-600"
                   >
-                    退出
+                    {t('exit.confirm')}
                   </button>
                 </div>
               </motion.div>

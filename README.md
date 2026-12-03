@@ -37,6 +37,8 @@ A lightweight, modern desktop hardware monitoring tool for Windows — real-time
 - **CPU temperature** — WMI thermal zone out of the box; with the optional PawnIO kernel driver
   (run as admin) full MSR-based CPU/motherboard temps via the LibreHardwareMonitor bridge
 - **Polish** — custom title bar, collapsible sidebar, dark/light themes, system tray
+- **Multilingual** — Simplified Chinese / Traditional Chinese / English / Japanese, switchable in
+  Settings with immediate effect; follows the system language on first launch
 
 ## Getting Started
 

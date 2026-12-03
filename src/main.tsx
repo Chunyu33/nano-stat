@@ -2,6 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { emit } from "@tauri-apps/api/event";
 import App from "./App";
+import { initI18n } from "./i18n";
+
+// 语言必须在首帧前初始化：<html lang> 决定字体栈，晚一步会闪一下默认字形
+initI18n();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

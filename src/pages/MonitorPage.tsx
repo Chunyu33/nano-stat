@@ -7,7 +7,9 @@ import { Monitor, Settings, RefreshCw, ArrowUp, ArrowDown, ArrowLeft, ArrowRight
 import { useMonitorSettings } from '../hooks/useMonitorSettings';
 import { useHardwareData } from '../hooks/useHardwareData';
 import { formatSpeed, formatGb, formatDiskRate } from '../utils/format';
+import { useT } from '../i18n';
 import type { MonitorPosition } from '../types/hardware';
+import type { MessageKey } from '../i18n/types';
 
 /** 位置图标映射 */
 const positionIcons: Record<MonitorPosition, typeof ArrowUp> = {
@@ -21,16 +23,16 @@ const positionIcons: Record<MonitorPosition, typeof ArrowUp> = {
   BottomRight: ArrowDownRight,
 };
 
-/** 位置标签映射 */
-const positionLabels: Record<MonitorPosition, string> = {
-  TopCenter: '顶部中间',
-  BottomCenter: '底部中间',
-  LeftCenter: '左侧中间',
-  RightCenter: '右侧中间',
-  TopLeft: '左上角',
-  TopRight: '右上角',
-  BottomLeft: '左下角',
-  BottomRight: '右下角',
+/** 位置标签 key 映射（文案在组件内按当前语言取） */
+const positionKeys: Record<MonitorPosition, MessageKey> = {
+  TopCenter: 'position.TopCenter',
+  BottomCenter: 'position.BottomCenter',
+  LeftCenter: 'position.LeftCenter',
+  RightCenter: 'position.RightCenter',
+  TopLeft: 'position.TopLeft',
+  TopRight: 'position.TopRight',
+  BottomLeft: 'position.BottomLeft',
+  BottomRight: 'position.BottomRight',
 };
 
 /** 位置 CSS 类映射（预览模拟屏幕内的定位） */
@@ -61,6 +63,7 @@ function ConfigRow({ label, children }: { label: string; children: React.ReactNo
 export function MonitorPage() {
   const { settings, loading: settingsLoading, refreshSettings } = useMonitorSettings();
   const { realtime } = useHardwareData(1000);
+  const t = useT();
 
   const PositionIcon = positionIcons[settings.position];
   const isVertical = verticalPositions.includes(settings.position);
@@ -72,8 +75,8 @@ export function MonitorPage() {
         <div className="w-12 h-12 rounded-xl bg-emerald-500/15 flex items-center justify-center">
           <Monitor className="w-6 h-6 text-emerald-400" />
         </div>        <div>
-          <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">游戏内监控</h1>
-          <p className="text-sm text-[var(--color-text-muted)] mt-1">在游戏中实时显示硬件性能数据</p>
+          <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">{t('monitor.title')}</h1>
+          <p className="text-sm text-[var(--color-text-muted)] mt-1">{t('monitor.subtitle')}</p>
         </div>
       </div>
 
@@ -81,16 +84,16 @@ export function MonitorPage() {
       <div className="card w-full p-5">
         {/* 监控面板预览 */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">监控面板预览</h2>
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">{t('monitor.preview')}</h2>
           <button
             type="button"
             onClick={() => void refreshSettings()}
             disabled={settingsLoading}
-            title="刷新预览设置"
+            title={t('monitor.refreshPreviewTitle')}
             className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-input)] px-3 py-1.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:border-emerald-500/50 hover:text-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${settingsLoading ? 'animate-spin' : ''}`} />
-            刷新预览
+            {t('monitor.refreshPreview')}
           </button>
         </div>
 
@@ -107,31 +110,31 @@ export function MonitorPage() {
             <div className={`flex ${isVertical ? 'flex-col gap-0.5' : 'flex-row gap-3'}`}>
               {settings.display_items.cpu && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">CPU</span>
+                  <span className="text-[#9ca3af]">{t('panel.cpu')}</span>
                   <span className="font-bold text-[#0ea5e9]">{realtime?.cpu_usage.toFixed(0) || '--'}%</span>
                 </div>
               )}
               {settings.display_items.gpu && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">GPU</span>
+                  <span className="text-[#9ca3af]">{t('panel.gpu')}</span>
                   <span className="font-bold text-[#10b981]">{realtime?.gpu_usage.toFixed(0) || '--'}%</span>
                 </div>
               )}
               {settings.display_items.cpu_temp && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">CPU温度</span>
+                  <span className="text-[#9ca3af]">{t('panel.cpuTemp')}</span>
                   <span className="font-bold text-[#f59e0b]">{realtime?.cpu_temp?.toFixed(0) || '--'}°C</span>
                 </div>
               )}
               {settings.display_items.gpu_temp && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">GPU温度</span>
+                  <span className="text-[#9ca3af]">{t('panel.gpuTemp')}</span>
                   <span className="font-bold text-[#f59e0b]">{realtime?.gpu_temp?.toFixed(0) || '--'}°C</span>
                 </div>
               )}
               {settings.display_items.memory && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">内存</span>
+                  <span className="text-[#9ca3af]">{t('panel.memory')}</span>
                   <span className="font-bold text-[#a855f7]">
                     {realtime?.memory_usage.toFixed(0) || '--'}%
                     {realtime ? ` ${formatGb(realtime.memory_used)}/${formatGb(realtime.memory_total)}` : ''}
@@ -140,25 +143,25 @@ export function MonitorPage() {
               )}
               {settings.display_items.network && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">网络</span>
+                  <span className="text-[#9ca3af]">{t('panel.network')}</span>
                   <span className="font-bold text-[#3b82f6]">↓{formatSpeed(realtime?.network_stats.download_rate ?? 0)}</span>
                 </div>
               )}
               {settings.display_items.fps && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">FPS</span>
+                  <span className="text-[#9ca3af]">{t('panel.fps')}</span>
                   <span className="font-bold text-[#eab308]">{realtime?.fps != null ? realtime.fps.toFixed(0) : '--'}</span>
                 </div>
               )}
               {settings.display_items.fps_1pct && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">1%Low</span>
+                  <span className="text-[#9ca3af]">{t('panel.fpsLow')}</span>
                   <span className="font-bold text-[#eab308]">{realtime?.fps_1pct != null ? realtime.fps_1pct.toFixed(0) : '--'}</span>
                 </div>
               )}
               {settings.display_items.vram && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">显存</span>
+                  <span className="text-[#9ca3af]">{t('panel.vram')}</span>
                   <span className="font-bold text-[#10b981]">
                     {realtime?.vram_used != null && realtime?.vram_total != null
                       ? `${formatGb(realtime.vram_used)}/${formatGb(realtime.vram_total)}`
@@ -168,7 +171,7 @@ export function MonitorPage() {
               )}
               {settings.display_items.disk && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">磁盘</span>
+                  <span className="text-[#9ca3af]">{t('panel.disk')}</span>
                   <span className="font-bold text-[#3b82f6]">
                     ↓{realtime?.disk_read_rate != null ? formatDiskRate(realtime.disk_read_rate) : '--'}{' '}
                     ↑{realtime?.disk_write_rate != null ? formatDiskRate(realtime.disk_write_rate) : '--'}
@@ -177,7 +180,7 @@ export function MonitorPage() {
               )}
               {settings.display_items.cpu_freq && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">CPU频率</span>
+                  <span className="text-[#9ca3af]">{t('panel.cpuFreq')}</span>
                   <span className="font-bold text-[#0ea5e9]">
                     {realtime?.cpu_frequency != null ? `${(realtime.cpu_frequency / 1000).toFixed(2)}G` : '--'}
                   </span>
@@ -185,7 +188,7 @@ export function MonitorPage() {
               )}
               {settings.display_items.gpu_freq && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">GPU频率</span>
+                  <span className="text-[#9ca3af]">{t('panel.gpuFreq')}</span>
                   <span className="font-bold text-[#10b981]">
                     {realtime?.gpu_clock != null ? `${(realtime.gpu_clock / 1000).toFixed(2)}G` : '--'}
                   </span>
@@ -193,7 +196,7 @@ export function MonitorPage() {
               )}
               {settings.display_items.gpu_power && (
                 <div className="flex items-center gap-0.5">
-                  <span className="text-[#9ca3af]">GPU功耗</span>
+                  <span className="text-[#9ca3af]">{t('panel.gpuPower')}</span>
                   <span className="font-bold text-[#f59e0b]">
                     {realtime?.gpu_power != null ? `${realtime.gpu_power.toFixed(0)}W` : '--'}
                   </span>
@@ -204,88 +207,91 @@ export function MonitorPage() {
 
           {/* 屏幕中心提示 */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-[#3f4a5c] text-xs tracking-[0.1em]">游戏画面区域</span>
+            <span className="text-[#3f4a5c] text-xs tracking-[0.1em]">{t('monitor.screenArea')}</span>
           </div>
         </div>
 
         {/* 当前配置 */}
-        <h2 className="text-base font-semibold text-[var(--color-text-primary)] mt-6 mb-4">当前配置</h2>
+        <h2 className="text-base font-semibold text-[var(--color-text-primary)] mt-6 mb-4">{t('monitor.currentConfig')}</h2>
         <div className="grid grid-cols-2 gap-3">
           {/* 启用状态 */}
-          <ConfigRow label="监控状态">
+          <ConfigRow label={t('monitor.status')}>
             <span className={`font-semibold text-[13px] ${settings.enabled ? 'text-green-400' : 'text-gray-500'}`}>
-              {settings.enabled ? '已启用' : '已禁用'}
+              {settings.enabled ? t('monitor.enabled') : t('monitor.disabled')}
             </span>
           </ConfigRow>
 
           {/* 面板位置 */}
-          <ConfigRow label="面板位置">
+          <ConfigRow label={t('monitor.position')}>
             <div className="flex items-center gap-2">
               <PositionIcon className="w-4 h-4 text-emerald-400" />
-              <span className="text-[13px] font-medium text-[var(--color-text-primary)]">{positionLabels[settings.position]}</span>
+              <span className="text-[13px] font-medium text-[var(--color-text-primary)]">{t(positionKeys[settings.position])}</span>
             </div>
           </ConfigRow>
 
           {/* 刷新间隔 */}
-          <ConfigRow label="刷新间隔">
+          <ConfigRow label={t('monitor.interval')}>
             <span className="text-[13px] font-medium text-[var(--color-text-primary)]">
-              {settings.refresh_interval >= 1000 ? `${settings.refresh_interval / 1000}秒` : `${settings.refresh_interval}ms`}
+              {t('monitor.intervalValue', {
+                ms: settings.refresh_interval,
+                sec: settings.refresh_interval / 1000,
+              })}
             </span>
           </ConfigRow>
 
           {/* 透明度 */}
-          <ConfigRow label="背景透明度">
+          <ConfigRow label={t('monitor.opacity')}>
             <span className="text-[13px] font-medium text-[var(--color-text-primary)]">{settings.opacity}%</span>
           </ConfigRow>
 
           {/* 文字大小 */}
-          <ConfigRow label="文字大小">
+          <ConfigRow label={t('monitor.fontSize')}>
             <span className="text-[13px] font-medium text-[var(--color-text-primary)]">{settings.font_size}px</span>
           </ConfigRow>
         </div>
 
         {/* 显示项目 */}
         <div className="rounded-lg p-3 px-4 bg-[var(--color-bg-input)] mt-3">
-          <span className="block text-[13px] text-[var(--color-text-muted)] mb-2.5">显示项目</span>
+          <span className="block text-[13px] text-[var(--color-text-muted)] mb-2.5">{t('monitor.items')}</span>
           <div className="flex flex-wrap gap-2">
             {settings.display_items.cpu && (
-              <span className="bg-cyan-500/20 text-cyan-400 font-medium rounded px-2.5 py-1 text-[11px]">CPU</span>
+              <span className="bg-cyan-500/20 text-cyan-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.cpu')}</span>
             )}
             {settings.display_items.cpu_temp && (
-              <span className="bg-red-500/20 text-red-400 font-medium rounded px-2.5 py-1 text-[11px]">CPU温度</span>
+              <span className="bg-red-500/20 text-red-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.cpuTemp')}</span>
             )}
             {settings.display_items.gpu && (
-              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">GPU</span>
+              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.gpu')}</span>
             )}
             {settings.display_items.gpu_temp && (
-              <span className="bg-orange-500/20 text-orange-400 font-medium rounded px-2.5 py-1 text-[11px]">GPU温度</span>
+              <span className="bg-orange-500/20 text-orange-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.gpuTemp')}</span>
             )}
             {settings.display_items.memory && (
-              <span className="bg-purple-500/20 text-purple-400 font-medium rounded px-2.5 py-1 text-[11px]">内存</span>
+              <span className="bg-purple-500/20 text-purple-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.memory')}</span>
             )}
             {settings.display_items.network && (
-              <span className="bg-blue-500/20 text-blue-400 font-medium rounded px-2.5 py-1 text-[11px]">网络</span>
+              <span className="bg-blue-500/20 text-blue-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.network')}</span>
             )}
             {settings.display_items.fps && (
-              <span className="bg-yellow-500/20 text-yellow-400 font-medium rounded px-2.5 py-1 text-[11px]">FPS</span>
+              <span className="bg-yellow-500/20 text-yellow-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.fps')}</span>
             )}
             {settings.display_items.fps_1pct && (
-              <span className="bg-yellow-500/20 text-yellow-400 font-medium rounded px-2.5 py-1 text-[11px]">1%Low</span>
+              <span className="bg-yellow-500/20 text-yellow-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.fpsLow')}</span>
             )}
             {settings.display_items.vram && (
-              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">显存</span>
+              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.vram')}</span>
             )}
             {settings.display_items.disk && (
-              <span className="bg-blue-500/20 text-blue-400 font-medium rounded px-2.5 py-1 text-[11px]">磁盘</span>
+              <span className="bg-blue-500/20 text-blue-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.disk')}</span>
             )}
             {settings.display_items.cpu_freq && (
-              <span className="bg-cyan-500/20 text-cyan-400 font-medium rounded px-2.5 py-1 text-[11px]">CPU频率</span>
+              <span className="bg-cyan-500/20 text-cyan-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.cpuFreq')}</span>
             )}
             {settings.display_items.gpu_freq && (
-              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">GPU频率</span>
+              <span className="bg-green-500/20 text-green-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.gpuFreq')}</span>
             )}
             {settings.display_items.gpu_power && (
-              <span className="bg-orange-500/20 text-orange-400 font-medium rounded px-2.5 py-1 text-[11px]">GPU功耗</span>
+              <span className="bg-orange-500/20 text-orange-400 font-medium rounded px-2.5 py-1 text-[11px]">{t('panel.gpuPower')}</span>
             )}
           </div>
         </div>
@@ -295,10 +301,9 @@ export function MonitorPage() {
           <div className="flex items-start gap-3">
             <Settings className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-[13px] font-medium text-[var(--color-text-primary)] mb-1">如何修改设置？</p>
+              <p className="text-[13px] font-medium text-[var(--color-text-primary)] mb-1">{t('monitor.helpTitle')}</p>
               <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                点击标题栏右侧的"设置"按钮，可调整面板位置、显示项目、刷新间隔、透明度与文字大小；
-                设置修改后悬浮窗口实时生效。
+                {t('monitor.helpBody')}
               </p>
             </div>
           </div>

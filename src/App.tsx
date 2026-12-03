@@ -13,13 +13,8 @@ import { MonitorPage } from './pages/MonitorPage';
 import { AboutPage } from './pages/AboutPage';
 import { useMonitorSettings } from './hooks/useMonitorSettings';
 import { ThemeProvider } from './hooks/useTheme';
+import { useT } from './i18n';
 import './styles/globals.css';
-
-const pageTitles: Record<NavItem, string> = {
-  hardware: '硬件信息',
-  monitor: '游戏内监控',
-  about: '关于',
-};
 
 function App() {
   // 当前激活的导航项
@@ -30,6 +25,13 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   // 监控设置
   const { settings, saveSettings } = useMonitorSettings();
+  // 标题栏标题跟随界面语言
+  const t = useT();
+  const pageTitles: Record<NavItem, string> = {
+    hardware: t('nav.hardware'),
+    monitor: t('nav.monitor'),
+    about: t('nav.about'),
+  };
 
   // 根据导航项渲染对应页面
   const renderPage = () => {

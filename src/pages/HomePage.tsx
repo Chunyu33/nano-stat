@@ -9,11 +9,15 @@ import { HardwareOverviewSection } from '../components/hardware/HardwareOverview
 import { CpuCard, GpuCard, MemoryCard, DiskCard, NetworkCard } from '../components/hardware';
 import { MemoryReleaseButton } from '../components/MemoryReleaseButton';
 import { Clock, RefreshCw } from 'lucide-react';
+import { useT } from '../i18n';
+import { formatDateTime } from '../i18n/format';
 
 export function HomePage() {
   // 首页轮询间隔跟随设置里的「刷新间隔」（此前硬编码 1 秒，调整设置不生效）
   const { settings } = useMonitorSettings();
   const { overview, realtime, cpuHistory, gpuHistory, loading, error, refresh } = useHardwareData(settings.refresh_interval);
+  // 界面语言：时间格式与文案跟随
+  const t = useT();
 
   // 概览中的静态信息 + 实时的使用率/温度（overview 只低频刷新，使用率须用实时数据）
   const liveCpu = overview
@@ -52,14 +56,8 @@ export function HomePage() {
     ? { ...overview, cpu: liveCpu!, gpu: liveGpu, memory: liveMemory! }
     : null;
 
-  // 获取当前时间
-  const currentTime = new Date().toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // 获取当前时间（格式随界面语言变化）
+  const currentTime = formatDateTime(new Date());
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -69,7 +67,7 @@ export function HomePage() {
           {loading && (
             <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              加载中...
+              {t('common.loading')}
             </span>
           )}
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
@@ -83,7 +81,7 @@ export function HomePage() {
             className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-text-primary)] bg-[var(--color-bg-input)] border border-[var(--color-border-light)]"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            刷新
+            {t('common.refresh')}
           </button>
         </div>
       </div>
@@ -91,7 +89,7 @@ export function HomePage() {
       {/* 错误提示 */}
       {error && (
         <div className="mx-8 mt-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
-          <p className="text-sm text-red-400">{error}</p>
+          <p className="text-sm text-red-400">{error || t('home.loadFailed')}</p>
         </div>
       )}
 

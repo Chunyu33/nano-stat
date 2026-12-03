@@ -52,7 +52,9 @@ export function useHardwareData(refreshInterval = 1000): UseHardwareDataResult {
       setError(null);
     } catch (err) {
       console.error('Failed to fetch hardware overview:', err);
-      setError(err instanceof Error ? err.message : '获取硬件信息失败');
+      // 空串表示"出错但没有可读细节"：由界面按当前语言取提示文案，
+      // 避免把写死的中文塞进多语言界面
+      setError(err instanceof Error ? err.message : '');
     }
   }, []);
 

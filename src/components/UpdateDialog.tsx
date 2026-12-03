@@ -7,9 +7,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Download, Sparkles, Package, Github, Cloud } from 'lucide-react';
+import { X, Download, Sparkles, Package, Github, Cloud, ExternalLink } from 'lucide-react';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { isPortable } from '../api/hardware';
+import { useT } from '../i18n';
 
 /// 便携版手动下载渠道（点击更新按钮时弹出选择）
 const GITHUB_RELEASES_URL = 'https://github.com/Chunyu33/nano-stat/releases';
@@ -17,7 +18,8 @@ const PAN_DOWNLOAD_URL = 'https://pan.quark.cn/s/04633ebe7107';
 
 interface UpdateInfo {
   version: string;
-  releaseNotes: string;
+  /** 当前运行的版本，用于弹窗里的对比（来自 updater 的 currentVersion，无需额外 IPC） */
+  currentVersion: string;
 }
 
 interface UpdateDialogProps {
@@ -52,6 +54,7 @@ const contentMotion = {
 };
 
 export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInstall, installing }: UpdateDialogProps) {
+  const t = useT();
   // 便携版渠道弹窗不依赖更新信息（无 updateInfo 也可渲染）
   if (!updateInfo && !portable) return null;
 
@@ -82,7 +85,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                       )}
                     </div>
                     <Dialog.Title className="text-base font-semibold text-[var(--color-text-primary)]">
-                      {portable ? '检查更新' : '发现新版本'}
+                      {portable ? t('update.check') : t('update.newVersion')}
                     </Dialog.Title>
                   </div>
                   <Dialog.Close asChild>
@@ -99,9 +102,9 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                     <div className="flex items-start gap-3 p-4 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)]">
                       <Package className="w-5 h-5 text-cyan-400 mt-0.5 flex-shrink-0" />
                       <div>
-                        <p className="text-sm font-medium text-[var(--color-text-primary)]">便携版暂不支持在线更新</p>
+                        <p className="text-sm font-medium text-[var(--color-text-primary)]">{t('update.portableNotice')}</p>
                         <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-                          请从以下渠道手动下载最新版本，解压后替换即可。
+                          {t('update.portableDesc')}
                         </p>
                       </div>
                     </div>
@@ -119,7 +122,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                         </div>
                         <span className="min-w-0">
                           <span className="block text-[13px] font-medium text-[var(--color-text-primary)]">GitHub Releases</span>
-                          <span className="block mt-0.5 text-[11px] text-[var(--color-text-muted)]">官方发布页 · 安装包与便携包均在此</span>
+                          <span className="block mt-0.5 text-[11px] text-[var(--color-text-muted)]">{t('update.githubDesc')}</span>
                         </span>
                       </a>
                       <a
@@ -132,8 +135,8 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                           <Cloud className="w-4.5 h-4.5 text-blue-400 group-hover:text-emerald-400 transition-colors" />
                         </div>
                         <span className="min-w-0">
-                          <span className="block text-[13px] font-medium text-[var(--color-text-primary)]">夸克网盘</span>
-                          <span className="block mt-0.5 text-[11px] text-[var(--color-text-muted)]">国内用户备用渠道 · 免登录下载</span>
+                          <span className="block text-[13px] font-medium text-[var(--color-text-primary)]">{t('update.pan')}</span>
+                          <span className="block mt-0.5 text-[11px] text-[var(--color-text-muted)]">{t('update.panDesc')}</span>
                         </span>
                       </a>
                     </div>
@@ -143,29 +146,35 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                   {/* 版本信息 */}
                   <div className="flex items-center justify-between mb-4 p-4 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)]">
                     <div>
-                      <p className="mb-1 text-xs text-[var(--color-text-muted)]">新版本</p>
+                      <p className="mb-1 text-xs text-[var(--color-text-muted)]">{t('update.newVer')}</p>
                       <p className="text-lg font-bold text-green-400">v{updateInfo?.version}</p>
                     </div>
                     <div className="text-right">
-                      <p className="mb-1 text-xs text-[var(--color-text-muted)]">当前版本</p>
-                      <p className="text-sm text-[var(--color-text-secondary)]">--</p>
+                      <p className="mb-1 text-xs text-[var(--color-text-muted)]">{t('update.currentVer')}</p>
+                      <p className="text-sm text-[var(--color-text-secondary)]">v{updateInfo?.currentVersion}</p>
                     </div>
                   </div>
 
-                  {/* 更新说明 */}
-                  <div className="mb-4">
-                    <p className="mb-2 text-sm font-medium text-[var(--color-text-primary)]">更新内容</p>
-                    <div className="p-3 rounded-xl border max-h-32 overflow-y-auto bg-[var(--color-bg-input)] border-[var(--color-border)]">
-                      <p className="whitespace-pre-wrap leading-relaxed text-xs text-[var(--color-text-secondary)]">
-                        {updateInfo?.releaseNotes || '- 性能优化和 Bug 修复'}
-                      </p>
-                    </div>
-                  </div>
+                  {/* 更新日志入口：弹窗只提示有新版本，具体改了什么去 GitHub 看这一版的 release */}
+                  <a
+                    href={`${GITHUB_RELEASES_URL}/tag/v${updateInfo?.version}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-center justify-between mb-4 px-4 py-3 rounded-xl border bg-[var(--color-bg-input)] border-[var(--color-border)] no-underline transition-all hover:border-emerald-500/40 hover:bg-emerald-500/5"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Github className="w-4 h-4 flex-shrink-0 text-[var(--color-text-secondary)] transition-colors group-hover:text-emerald-400" />
+                      <span className="text-[13px] font-medium text-[var(--color-text-primary)]">
+                        {t('update.changelog')}
+                      </span>
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 flex-shrink-0 text-[var(--color-text-muted)] transition-colors group-hover:text-emerald-400" />
+                  </a>
 
                   {/* 提示 */}
                   <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-xl mb-4">
                     <p className="text-xs text-cyan-400">
-                      建议更新到最新版本以获得更好的体验和新功能。更新包已签名校验，安全可靠。
+                      {t('update.tip')}
                     </p>
                   </div>
                 </div>
@@ -177,7 +186,7 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                     onClick={() => onOpenChange(false)}
                     className="px-4 py-2 rounded-xl transition-colors text-xs font-medium text-[var(--color-text-secondary)] bg-transparent"
                   >
-                    稍后提醒
+                    {t('update.later')}
                   </button>
                   {!portable && (
                     <button
@@ -188,12 +197,12 @@ export function UpdateDialog({ open, onOpenChange, updateInfo, portable, onInsta
                       {installing ? (
                         <>
                           <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          <span>下载中...</span>
+                          <span>{t('update.downloading')}</span>
                         </>
                       ) : (
                         <>
                           <Download className="w-3.5 h-3.5" />
-                          <span>立即更新</span>
+                          <span>{t('update.install')}</span>
                         </>
                       )}
                     </button>
@@ -235,7 +244,7 @@ export function useUpdateChecker(autoCheck = true) {
       const update = await check();
       if (update) {
         updateRef.current = update;
-        setUpdateInfo({ version: update.version, releaseNotes: update.body || '- 性能优化和 Bug 修复' });
+        setUpdateInfo({ version: update.version, currentVersion: update.currentVersion });
         setShowDialog(true);
         return true;
       }

@@ -5,6 +5,7 @@
 
 import { MonitorPlay } from 'lucide-react';
 import { tempColor, usageColor } from '../../utils/format';
+import { useT } from '../../i18n';
 import { MetricRow } from './MetricRow';
 import { Sparkline } from './Sparkline';
 import type { GpuInfo } from '../../types/hardware';
@@ -17,6 +18,8 @@ interface GpuCardProps {
 }
 
 export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
+  const t = useT();
+
   // 如果没有 GPU 信息
   if (!gpu) {
     return (
@@ -26,12 +29,12 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
             <MonitorPlay className="w-3.5 h-3.5 text-emerald-400" />
           </div>
           <div>
-            <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">显卡</h3>
-            <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">未检测到可用 GPU</p>
+            <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">{t('gpu.title')}</h3>
+            <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">{t('gpu.none')}</p>
           </div>
         </div>
         <div className="text-center py-8 text-[var(--color-text-muted)] text-sm">
-          未检测到显卡，请检查驱动程序是否正常安装
+          {t('gpu.noneDetail')}
         </div>
       </div>
     );
@@ -51,7 +54,7 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
           <MonitorPlay className="w-3.5 h-3.5 text-emerald-400" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">显卡</h3>
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">{t('gpu.title')}</h3>
           <p className="text-[11px] text-[var(--color-text-muted)] truncate leading-tight mt-0.5">{gpu.name}</p>
         </div>
       </div>
@@ -61,22 +64,26 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
       {/* 核心指标行 */}
       <div className="flex flex-col gap-2.5">
         <MetricRow
-          label="占用"
+          label={t('gpu.usage')}
           value={`${gpu.usage.toFixed(0)}%`}
           color={usageC}
           barPercent={gpu.usage}
           barColor={usageC}
         />
         <MetricRow
-          label="显存"
-          value={`${(gpu.vram_used / 1024).toFixed(1)} / ${(gpu.vram_total / 1024).toFixed(0)} GB（${vramUsagePercent.toFixed(0)}%）`}
+          label={t('gpu.vram')}
+          value={t('gpu.vramValue', {
+            used: (gpu.vram_used / 1024).toFixed(1),
+            total: (gpu.vram_total / 1024).toFixed(0),
+            percent: vramUsagePercent.toFixed(0),
+          })}
           color={vramC}
           barPercent={vramUsagePercent}
           barColor={vramC}
         />
         {gpu.temperature != null && (
           <MetricRow
-            label="温度"
+            label={t('gpu.temp')}
             value={`${gpu.temperature.toFixed(0)}°C`}
             color={tempC}
           />
@@ -91,15 +98,15 @@ export function GpuCard({ gpu, usageHistory }: GpuCardProps) {
       {/* 静态/动态补充参数：紧凑两列，数值等宽 */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
         <div className="flex justify-between">
-          <span className="text-[var(--color-text-muted)]">功耗</span>
+          <span className="text-[var(--color-text-muted)]">{t('gpu.power')}</span>
           <span className="metric-num text-[var(--color-text-secondary)]">{gpu.power_usage ? `${gpu.power_usage.toFixed(0)}W` : '--'}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[var(--color-text-muted)]">核心频率</span>
+          <span className="text-[var(--color-text-muted)]">{t('gpu.coreClock')}</span>
           <span className="metric-num text-[var(--color-text-secondary)]">{gpu.core_clock ? `${gpu.core_clock} MHz` : '--'}</span>
         </div>
         <div className="flex justify-between col-span-2">
-          <span className="text-[var(--color-text-muted)]">总线</span>
+          <span className="text-[var(--color-text-muted)]">{t('gpu.bus')}</span>
           <span className="metric-num text-[var(--color-text-secondary)] truncate">{gpu.pcie_info ?? '--'}</span>
         </div>
       </div>

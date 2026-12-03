@@ -12,10 +12,13 @@
 import { useState, useEffect, useRef, ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Monitor, Settings2, MemoryStick, Droplet } from 'lucide-react';
+import { X, Monitor, Settings2, MemoryStick, Droplet, Languages } from 'lucide-react';
 import type { MonitorSettings, MonitorPosition, DisplayItems } from '../types/hardware';
 import { showOverlayWindow, hideOverlayWindow, updateOverlayPosition, updateMonitorSettings } from '../api/hardware';
 import { Checkbox } from './ui/Checkbox';
+import { Select } from './ui/Select';
+import { useT, getLanguage, setLanguage, LANGUAGE_OPTIONS } from '../i18n';
+import type { MessageKey } from '../i18n/types';
 
 interface SettingsDialogProps {
   /** 弹窗是否打开 */
@@ -29,40 +32,40 @@ interface SettingsDialogProps {
 }
 
 /** 位置选项配置（四边中间 + 四角） */
-const positionOptions: { value: MonitorPosition; label: string }[] = [
-  { value: 'TopLeft', label: '左上角' },
-  { value: 'TopCenter', label: '顶部中间' },
-  { value: 'TopRight', label: '右上角' },
-  { value: 'LeftCenter', label: '左侧中间' },
-  { value: 'RightCenter', label: '右侧中间' },
-  { value: 'BottomLeft', label: '左下角' },
-  { value: 'BottomCenter', label: '底部中间' },
-  { value: 'BottomRight', label: '右下角' },
+const positionOptions: { value: MonitorPosition; labelKey: MessageKey }[] = [
+  { value: 'TopLeft', labelKey: 'position.TopLeft' },
+  { value: 'TopCenter', labelKey: 'position.TopCenter' },
+  { value: 'TopRight', labelKey: 'position.TopRight' },
+  { value: 'LeftCenter', labelKey: 'position.LeftCenter' },
+  { value: 'RightCenter', labelKey: 'position.RightCenter' },
+  { value: 'BottomLeft', labelKey: 'position.BottomLeft' },
+  { value: 'BottomCenter', labelKey: 'position.BottomCenter' },
+  { value: 'BottomRight', labelKey: 'position.BottomRight' },
 ];
 
 /** 刷新间隔选项 */
-const refreshIntervalOptions = [
-  { value: 500, label: '500ms' },
-  { value: 1000, label: '1秒' },
-  { value: 2000, label: '2秒' },
-  { value: 5000, label: '5秒' },
+const refreshIntervalOptions: { value: number; labelKey: MessageKey }[] = [
+  { value: 500, labelKey: 'interval.ms500' },
+  { value: 1000, labelKey: 'interval.s1' },
+  { value: 2000, labelKey: 'interval.s2' },
+  { value: 5000, labelKey: 'interval.s5' },
 ];
 
 /** 显示项目选项（与悬浮面板 display_items 一一对应） */
-const displayItemOptions: { key: keyof DisplayItems; label: string }[] = [
-  { key: 'cpu', label: 'CPU 使用率' },
-  { key: 'cpu_temp', label: 'CPU 温度' },
-  { key: 'gpu', label: 'GPU 使用率' },
-  { key: 'gpu_temp', label: 'GPU 温度' },
-  { key: 'memory', label: '内存使用率' },
-  { key: 'network', label: '网络速率' },
-  { key: 'fps', label: '帧率 (FPS)' },
-  { key: 'fps_1pct', label: '1% Low 帧率' },
-  { key: 'vram', label: '显存占用' },
-  { key: 'disk', label: '磁盘读写' },
-  { key: 'cpu_freq', label: 'CPU 频率' },
-  { key: 'gpu_freq', label: 'GPU 频率' },
-  { key: 'gpu_power', label: 'GPU 功耗' },
+const displayItemOptions: { key: keyof DisplayItems; labelKey: MessageKey }[] = [
+  { key: 'cpu', labelKey: 'item.cpu' },
+  { key: 'cpu_temp', labelKey: 'item.cpu_temp' },
+  { key: 'gpu', labelKey: 'item.gpu' },
+  { key: 'gpu_temp', labelKey: 'item.gpu_temp' },
+  { key: 'memory', labelKey: 'item.memory' },
+  { key: 'network', labelKey: 'item.network' },
+  { key: 'fps', labelKey: 'item.fps' },
+  { key: 'fps_1pct', labelKey: 'item.fps_1pct' },
+  { key: 'vram', labelKey: 'item.vram' },
+  { key: 'disk', labelKey: 'item.disk' },
+  { key: 'cpu_freq', labelKey: 'item.cpu_freq' },
+  { key: 'gpu_freq', labelKey: 'item.gpu_freq' },
+  { key: 'gpu_power', labelKey: 'item.gpu_power' },
 ];
 
 /** 遮罩层动画 */
@@ -123,8 +126,9 @@ function SettingsCard({
   children?: ReactNode;
 }) {
   // flex-shrink-0：滚动容器是 flex 列，卡片若允许收缩会被压扁、内容被裁切且永远无法产生滚动
+  // 不能加 overflow-hidden：下拉面板要浮出卡片，卡片内没有带背景的子元素，去掉不影响圆角
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] overflow-hidden flex-shrink-0">
+    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] flex-shrink-0">
       <div className="flex items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${iconBg}`}>
@@ -205,6 +209,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
   const settingsRef = useRef(localSettings);
   // 防抖定时器
   const debounceRef = useRef<number | null>(null);
+  // 界面语言（useT 同时负责语言切换后的重渲染）
+  const t = useT();
+  const currentLang = getLanguage();
 
   // 当外部设置变化时同步
   useEffect(() => {
@@ -342,7 +349,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                       <Settings2 className="w-4 h-4 text-emerald-400" />
                     </div>
                     <Dialog.Title className="text-base font-semibold text-[var(--color-text-primary)]">
-                      设置
+                      {t('settings.title')}
                     </Dialog.Title>
                   </div>
                   <Dialog.Close asChild>
@@ -357,19 +364,35 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                 {/* 设置内容：按功能分卡片。flex 子项必须 min-h-0 才允许收缩产生滚动，
                     否则内容会把弹窗撑到限高、被外层 overflow-hidden 直接裁掉且不可滚 */}
                 <div className="p-5 flex flex-col gap-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
+                  {/* 卡片 0：语言（放最前，换语言后其余文案立刻跟着变） */}
+                  <SettingsCard
+                    icon={<Languages className="w-4 h-4 text-sky-400" />}
+                    iconBg="bg-sky-500/20"
+                    title={t('settings.language.title')}
+                    description={t('settings.language.desc')}
+                  >
+                    <Select
+                      value={currentLang}
+                      options={LANGUAGE_OPTIONS}
+                      onChange={setLanguage}
+                      icon={<Languages className="w-4 h-4" />}
+                      ariaLabel={t('settings.language.title')}
+                    />
+                  </SettingsCard>
+
                   {/* 卡片 1：游戏内悬浮面板 */}
                   <SettingsCard
                     icon={<Monitor className="w-4 h-4 text-emerald-400" />}
                     iconBg="bg-emerald-500/20"
-                    title="游戏内悬浮面板"
-                    description="在游戏中显示硬件性能监控面板，贴边或四角放置"
+                    title={t('settings.overlay.title')}
+                    description={t('settings.overlay.desc')}
                     action={<Toggle checked={localSettings.enabled} onChange={handleEnabledChange} />}
                   >
                     {localSettings.enabled && (
                       <>
                         {/* 面板位置：四边中间 + 四角 */}
                         <div>
-                          <SubLabel text="面板位置" />
+                          <SubLabel text={t('settings.overlay.position')} />
                           <div className="grid grid-cols-4 gap-2.5 mt-3">
                             {positionOptions.map(option => (
                               <button
@@ -381,7 +404,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                                     : 'bg-[var(--color-bg-input)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-border-light)] hover:text-[var(--color-text-primary)]'
                                 }`}
                               >
-                                {option.label}
+                                {t(option.labelKey)}
                               </button>
                             ))}
                           </div>
@@ -389,7 +412,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
 
                         {/* 显示项目：面板内出现的指标行 */}
                         <div>
-                          <SubLabel text="显示项目" />
+                          <SubLabel text={t('settings.overlay.items')} />
                           <div className="grid grid-cols-2 gap-2.5 mt-3">
                             {displayItemOptions.map(item => (
                               <div
@@ -399,7 +422,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                                 <Checkbox
                                   checked={localSettings.display_items[item.key]}
                                   onChange={value => handleDisplayItemChange(item.key, value)}
-                                  label={item.label}
+                                  label={t(item.labelKey)}
                                 />
                               </div>
                             ))}
@@ -408,7 +431,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
 
                         {/* 刷新间隔：同时作用于悬浮面板与首页轮询 */}
                         <div>
-                          <SubLabel text="刷新间隔" />
+                          <SubLabel text={t('settings.overlay.interval')} />
                           <div className="flex gap-2.5 mt-3">
                             {refreshIntervalOptions.map(option => (
                               <button
@@ -420,37 +443,37 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                                     : 'bg-[var(--color-bg-input)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-border-light)] hover:text-[var(--color-text-primary)]'
                                 }`}
                               >
-                                {option.label}
+                                {t(option.labelKey)}
                               </button>
                             ))}
                           </div>
                           <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5">
-                            监控面板与首页硬件数据的刷新频率，越快越实时、开销略高
+                            {t('settings.overlay.intervalHint')}
                           </p>
                         </div>
 
                         {/* 背景透明度（只影响面板背景，文字指标保持不透明） */}
                         <SliderRow
-                          label="背景透明度"
+                          label={t('settings.overlay.opacity')}
                           display={`${localSettings.opacity}%`}
                           min={20}
                           max={100}
                           step={1}
                           value={localSettings.opacity}
                           onChange={handleOpacityChange}
-                          hint="仅调整监控面板背景透明度，文字与数值保持清晰可见"
+                          hint={t('settings.overlay.opacityHint')}
                         />
 
                         {/* 面板文字大小：悬浮面板内指标文字的字号 */}
                         <SliderRow
-                          label="面板文字大小"
+                          label={t('settings.overlay.fontSize')}
                           display={`${localSettings.font_size}px`}
                           min={10}
                           max={20}
                           step={1}
                           value={localSettings.font_size}
                           onChange={handleFontSizeChange}
-                          hint="悬浮面板内指标文字的字号（10-20px），面板窗口尺寸随之自适应"
+                          hint={t('settings.overlay.fontSizeHint')}
                         />
                       </>
                     )}
@@ -460,8 +483,8 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   <SettingsCard
                     icon={<MemoryStick className="w-4 h-4 text-purple-400" />}
                     iconBg="bg-purple-500/20"
-                    title="内存释放"
-                    description="一键清理系统缓存与闲置程序内存；开启后可在内存不足时自动执行"
+                    title={t('settings.memory.title')}
+                    description={t('settings.memory.desc')}
                     action={
                       <Toggle
                         checked={localSettings.auto_clean_enabled}
@@ -471,14 +494,14 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   >
                     {localSettings.auto_clean_enabled && (
                       <SliderRow
-                        label="触发阈值"
+                        label={t('settings.memory.threshold')}
                         display={`${localSettings.auto_clean_threshold_percent}%`}
                         min={50}
                         max={95}
                         step={1}
                         value={localSettings.auto_clean_threshold_percent}
                         onChange={handleAutoCleanThresholdChange}
-                        hint="内存占用率达到该值时自动执行释放（与首页显示的占用率一致，冷却 10 分钟）；也可在硬件信息页的内存卡片中手动一键释放"
+                        hint={t('settings.memory.thresholdHint')}
                       />
                     )}
                   </SettingsCard>
@@ -487,8 +510,8 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   <SettingsCard
                     icon={<Droplet className="w-4 h-4 text-fuchsia-400" />}
                     iconBg="bg-fuchsia-500/20"
-                    title="桌面悬浮球"
-                    description="桌面常驻的液态内存球：实时显示内存占用，点击小球即可释放内存"
+                    title={t('settings.floatball.title')}
+                    description={t('settings.floatball.desc')}
                     action={
                       <Toggle
                         checked={localSettings.floatball_enabled}
@@ -501,9 +524,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                         {/* 始终置顶 */}
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <SubLabel text="始终置顶" />
+                            <SubLabel text={t('settings.floatball.top')} />
                             <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
-                              悬浮球保持在所有窗口最前面；关闭后会被全屏应用遮挡
+                              {t('settings.floatball.topHint')}
                             </p>
                           </div>
                           <Toggle
@@ -514,14 +537,14 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
 
                         {/* 悬浮球大小：小球直径，读数与液体等比缩放 */}
                         <SliderRow
-                          label="悬浮球大小"
+                          label={t('settings.floatball.size')}
                           display={`${localSettings.floatball_size}px`}
                           min={64}
                           max={160}
                           step={4}
                           value={localSettings.floatball_size}
                           onChange={handleFloatballSizeChange}
-                          hint="悬浮球的直径（64-160px），读数与液体随大小等比缩放，调整后立即生效"
+                          hint={t('settings.floatball.sizeHint')}
                         />
                       </>
                     )}
@@ -535,7 +558,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                     onClick={handleDone}
                     className="px-8 py-2.5 text-[13px] font-semibold text-white bg-[#10b981] border-none rounded-xl cursor-pointer transition-all hover:bg-[#0da271]"
                   >
-                    完成
+                    {t('settings.done')}
                   </button>
                 </div>
               </motion.div>

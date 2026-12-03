@@ -11,8 +11,19 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* 字体栈按 <html lang> 切换（与主窗口一致：繁中正黑体、日文 Yu Gothic） */
+:root {
+  --font-sans: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+html[lang='zh-TW'] {
+  --font-sans: 'Segoe UI', 'Microsoft JhengHei', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+html[lang='ja'] {
+  --font-sans: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+
 body {
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -4,6 +4,7 @@
  */
 
 import { Wifi } from 'lucide-react';
+import { useT } from '../../i18n';
 import type { NetworkInfo } from '../../types/hardware';
 
 interface NetworkCardProps {
@@ -31,6 +32,7 @@ function formatRate(bytesPerSec: number): string {
 }
 
 export function NetworkCard({ network }: NetworkCardProps) {
+  const t = useT();
   // 计算总流量
   const totalRx = network.interfaces.reduce((sum, iface) => sum + iface.rx_bytes, 0);
   const totalTx = network.interfaces.reduce((sum, iface) => sum + iface.tx_bytes, 0);
@@ -45,26 +47,28 @@ export function NetworkCard({ network }: NetworkCardProps) {
           <Wifi className="w-3.5 h-3.5 text-blue-400" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">网络</h3>
-          <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">{network.interfaces.length} 个接口</p>
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">{t('network.title')}</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
+            {t('network.count', { count: network.interfaces.length })}
+          </p>
         </div>
         {/* 总速率：紧凑数字块，数值等宽 */}
         <div className="ml-auto flex gap-2">
           <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-              <span className="text-[10px] text-[var(--color-text-muted)]">下载</span>
+              <span className="text-[10px] text-[var(--color-text-muted)]">{t('network.download')}</span>
             </div>
             <p className="metric-num text-[12px] font-semibold text-green-400">{formatRate(totalRxRate)}</p>
-            <p className="text-[10px] text-[var(--color-text-muted)]">总计: {formatBytes(totalRx)}</p>
+            <p className="text-[10px] text-[var(--color-text-muted)]">{t('network.total', { value: formatBytes(totalRx) })}</p>
           </div>
           <div className="bg-[var(--color-bg-input)] rounded-md px-2 py-1">
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-              <span className="text-[10px] text-[var(--color-text-muted)]">上传</span>
+              <span className="text-[10px] text-[var(--color-text-muted)]">{t('network.upload')}</span>
             </div>
             <p className="metric-num text-[12px] font-semibold text-blue-400">{formatRate(totalTxRate)}</p>
-            <p className="text-[10px] text-[var(--color-text-muted)]">总计: {formatBytes(totalTx)}</p>
+            <p className="text-[10px] text-[var(--color-text-muted)]">{t('network.total', { value: formatBytes(totalTx) })}</p>
           </div>
         </div>
       </div>

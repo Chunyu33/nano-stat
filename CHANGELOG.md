@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-03
 
 ### Added
 
@@ -13,14 +13,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the level rises with usage and drops when released; dragging sloshes and tilts the liquid until
   it settles. Click the ball to free memory (bubble effects with a floating result), with an
   always-on-top toggle; its position is remembered and its look follows the app theme.
+- **Liquid-glass look for the float ball** — the body is translucent so the wallpaper shows
+  through, a refractive rim traces the glass thickness, and a specular highlight sits at the
+  upper left. The liquid shifts color with usage: emerald below 70%, amber at 85%, warning red
+  above 90%.
+- **Multilingual UI** — Simplified Chinese, Traditional Chinese, English and Japanese, switchable
+  in Settings with immediate effect; the app follows the system language on first launch. Window
+  title, tray menu, overlay and installer follow the language too, and the installer lets you
+  pick a language before installing.
 
 ### Changed
 
+- The language picker in Settings is now a dropdown instead of four buttons crammed in one row.
+- The update dialog no longer lists release notes; a "View changelog" link opens the matching
+  release page on GitHub instead.
+- The float ball tooltip is now just "Click to free memory" instead of explaining that it can be dragged.
 - Auto memory release now triggers by memory usage percentage, matching the usage shown on the
   home page. The old check used "available memory", which stays high because standby cache counts
   as available, so the threshold was nearly unreachable on machines with plenty of RAM.
 - The memory card gains an "Auto release" row showing when auto release last ran and how much
   it freed; running without admin rights now clearly warns that the release was incomplete.
+
+### Fixed
+
+- The "Current version" field in the update dialog always showed `--`; it now shows the real version.
 
 ## [1.3.1] - 2026-12-01
 

@@ -264,6 +264,8 @@ export interface MemCleanResult {
   needs_admin: boolean;
   /** 失败的具体原因（如系统拒绝的说明），为 null 表示无错误 */
   error: string | null;
+  /** 稳定的错误码（ntdll / missing / denied），前端据此取本地化文案；旧后端无此字段 */
+  error_code?: string | null;
 }
 
 /** 监控设置 */

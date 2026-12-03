@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { RefreshCw, Package } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { UpdateDialog, useUpdateChecker } from './UpdateDialog';
+import { useT } from '../i18n';
 
 interface UpdateButtonProps {
   /** 组件形态：标题栏图标按钮 / 页面内按钮 / 静默检查（不渲染按钮） */
@@ -34,6 +35,7 @@ export function UpdateButton({ variant = 'full', autoCheck = true }: UpdateButto
   } = useUpdateChecker(autoCheck);
   // 手动检查结果轻提示（无更新/失败时提示；静默模式不渲染）
   const [toast, setToast] = useState<string | null>(null);
+  const t = useT();
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -45,10 +47,10 @@ export function UpdateButton({ variant = 'full', autoCheck = true }: UpdateButto
     try {
       const found = await checkForUpdates();
       if (!found && !isPortableMode) {
-        showToast('已是最新版本 ✓');
+        showToast(t('update.latest'));
       }
     } catch {
-      showToast('检查更新失败，请稍后再试');
+      showToast(t('update.failed'));
     }
   };
 
@@ -60,7 +62,7 @@ export function UpdateButton({ variant = 'full', autoCheck = true }: UpdateButto
           onClick={handleClick}
           disabled={checking}
           className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
-          title={isPortableMode ? '便携版手动下载渠道' : '检查更新'}
+          title={isPortableMode ? t('update.portableTitle') : t('update.check')}
         >
           {isPortableMode ? (
             <Package className="w-4 h-4" />
@@ -76,10 +78,10 @@ export function UpdateButton({ variant = 'full', autoCheck = true }: UpdateButto
           onClick={handleClick}
           disabled={checking}
           className="w-full h-full rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5 flex items-center justify-center gap-1.5 text-emerald-400 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/5 disabled:opacity-60 disabled:cursor-not-allowed"
-          title="检查更新"
+          title={t('update.check')}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-          <span className="text-[13px] font-semibold">{checking ? '检查中...' : '检查更新'}</span>
+          <span className="text-[13px] font-semibold">{checking ? t('update.checking') : t('update.check')}</span>
         </button>
       )}
 

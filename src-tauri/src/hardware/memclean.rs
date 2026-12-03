@@ -115,11 +115,14 @@ pub fn run_release() -> MemCleanResult {
     // 步骤 4：清理待机列表（最大的回收来源，通常是文件缓存与换出页）
     // 失败原因透出（如 NTSTATUS 文本），让 UI 能区分"权限不足"与"系统拒绝"
     let mut error: Option<String> = None;
+    // 与 error 配套的错误码：前端按码取本地化文案，error 原文只作兜底
+    let mut error_code: Option<String> = None;
     let standby_purged = privileges_ok
         && match purge_standby_list() {
             Ok(()) => true,
             Err(e) => {
-                error.get_or_insert(e);
+                error_code.get_or_insert(e.code.to_string());
+                error.get_or_insert(e.detail);
                 false
             }
         };
@@ -136,7 +139,10 @@ pub fn run_release() -> MemCleanResult {
             Ok(()) => working_sets_emptied = true,
             // 待机列表已成功时保留其错误为空，这里记录工作集修剪的失败原因
             Err(e) => {
-                error.get_or_insert(e);
+                if error.is_none() {
+                    error_code.get_or_insert(e.code.to_string());
+                    error = Some(e.detail);
+                }
             }
         }
     }
@@ -166,6 +172,7 @@ pub fn run_release() -> MemCleanResult {
         // 待机列表没清成功基本就是权限不足（非管理员运行），给 UI 一个提示依据
         needs_admin: !standby_purged,
         error,
+        error_code,
     }
 }
 
@@ -225,21 +232,31 @@ fn enable_single_privilege(token: HANDLE, name: &str) -> bool {
 }
 
 /// 清空待机列表；返回 Err 表示 NTSTATUS 非成功（典型：特权缺失被拒绝）
-fn purge_standby_list() -> Result<(), String> {
+fn purge_standby_list() -> Result<(), CleanError> {
     set_memory_list_command(MEMORY_PURGE_STANDBY_LIST)
 }
 
 /// 修剪全部进程的工作集；语义同上
-fn purge_working_sets() -> Result<(), String> {
+fn purge_working_sets() -> Result<(), CleanError> {
     set_memory_list_command(MEMORY_EMPTY_WORKING_SETS)
 }
 
+/// 内存清理失败原因
+/// code 是稳定标识，前端据此取本地化文案；detail 是原文，仅作兜底与日志
+struct CleanError {
+    code: &'static str,
+    detail: String,
+}
+
 /// 通过 ntdll 的 NtSetSystemInformation 执行 SystemMemoryListInformation 命令
-fn set_memory_list_command(command: u32) -> Result<(), String> {
+fn set_memory_list_command(command: u32) -> Result<(), CleanError> {
     unsafe {
         let ntdll = GetModuleHandleW(windows_str_wide("ntdll.dll").as_ptr());
         if ntdll.is_null() {
-            return Err("加载 ntdll.dll 失败".to_string());
+            return Err(CleanError {
+                code: "ntdll",
+                detail: "加载 ntdll.dll 失败".to_string(),
+            });
         }
 
         // windows-sys 未封装 NtSetSystemInformation（未公开 API），只能动态取地址
@@ -247,7 +264,12 @@ fn set_memory_list_command(command: u32) -> Result<(), String> {
         let nt_set_system_information: NtSetSystemInformationFn =
             match proc_addr {
                 Some(addr) => std::mem::transmute(addr),
-                None => return Err("未找到 NtSetSystemInformation".to_string()),
+                None => {
+                    return Err(CleanError {
+                        code: "missing",
+                        detail: "未找到 NtSetSystemInformation".to_string(),
+                    })
+                }
             };
 
         let status = nt_set_system_information(
@@ -259,7 +281,10 @@ fn set_memory_list_command(command: u32) -> Result<(), String> {
             Ok(())
         } else {
             // NTSTATUS 转为带符号说明的错误文本，UI 直接展示
-            Err(format!("系统拒绝了内存清理请求 (NTSTATUS: 0x{:08X})", status as u32))
+            Err(CleanError {
+                code: "denied",
+                detail: format!("系统拒绝了内存清理请求 (NTSTATUS: 0x{:08X})", status as u32),
+            })
         }
     }
 }

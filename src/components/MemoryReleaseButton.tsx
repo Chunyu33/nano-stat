@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Eraser, Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { releaseMemory } from '../api/hardware';
+import { useT } from '../i18n';
+import { memcleanErrorText } from '../i18n/errors';
 
 export function MemoryReleaseButton() {
   // running 时按钮禁用并转圈，避免并发触发两次清理
@@ -19,6 +21,7 @@ export function MemoryReleaseButton() {
   const [toast, setToast] = useState<string | null>(null);
   // 记录提示的定时器：卸载或再次释放时清掉旧的，避免状态错乱
   const toastTimerRef = useRef<number | null>(null);
+  const t = useT();
 
   useEffect(() => {
     return () => {
@@ -46,20 +49,20 @@ export function MemoryReleaseButton() {
     try {
       const result = await releaseMemory();
       if (result.freed_mb > 0) {
-        showToast(`已释放 ${(result.freed_mb / 1024).toFixed(1)} GB ✓`);
+        showToast(t('home.released', { gb: (result.freed_mb / 1024).toFixed(1) }));
       } else {
         // 释放量为 0 或负值（测量期间其他程序分配了内存）时如实提示
-        showToast('已执行释放，当前没有多余可回收的内存');
+        showToast(t('home.releasedNothing'));
       }
-      // 后端透出的具体失败原因（如系统拒绝的 NTSTATUS 说明）优先展示
-      if (result.error) {
-        showToast(`释放受限：${result.error}`);
+      // 后端透出的失败原因按错误码翻译，未识别的码回退原文
+      if (result.error || result.error_code) {
+        showToast(t('home.limited', { reason: memcleanErrorText(result.error_code, result.error) }));
       } else if (result.needs_admin) {
         // 非管理员运行时待机列表清不掉，释放效果打折，提示用户原因
-        showToast('以管理员身份运行可释放更多内存');
+        showToast(t('home.adminHint'));
       }
     } catch (err) {
-      showToast(`释放失败：${String(err)}`);
+      showToast(t('home.failed', { reason: String(err) }));
     } finally {
       setReleasing(false);
     }
@@ -72,11 +75,11 @@ export function MemoryReleaseButton() {
       <button
         onClick={() => void handleRelease()}
         disabled={releasing}
-        title="清理系统缓存并回收闲置程序占用的内存"
+        title={t('home.releaseTitle')}
         className="flex items-center gap-2 rounded-xl transition-all hover:opacity-80 px-3.5 py-1.5 text-[13px] text-[var(--color-memory-accent)] bg-[var(--color-bg-input)] border border-[var(--color-border-light)] disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {releasing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eraser className="w-3.5 h-3.5" />}
-        {releasing ? '释放中...' : '释放内存'}
+        {releasing ? t('home.releasing') : t('home.release')}
       </button>
 
       {/* 释放结果轻提示：与 UpdateButton 的提示同位置同动画 */}

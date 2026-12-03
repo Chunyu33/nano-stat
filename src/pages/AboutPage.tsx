@@ -8,6 +8,7 @@ import { Github, Heart, Mail, Coffee, X, Video, Tv, RefreshCw } from 'lucide-rea
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppVersion } from '../hooks/useAppVersion';
 import { UpdateButton } from '../components/UpdateButton';
+import { useT } from '../i18n';
 import wechatQr from '../assets/r_wechat_qr.jpg';
 import alipayQr from '../assets/r_alipay_qr.jpg';
 import avatar from '../assets/avatar.png';
@@ -16,6 +17,7 @@ export function AboutPage() {
   const appVersion = useAppVersion();
   // 打赏码放大预览（null=未打开）
   const [previewQr, setPreviewQr] = useState<{ src: string; name: string } | null>(null);
+  const t = useT();
 
   // ESC 关闭预览
   useEffect(() => {
@@ -26,10 +28,10 @@ export function AboutPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // 打赏平台列表
+  // 打赏平台列表（名称随界面语言）
   const donateChannels = [
-    { name: '微信', src: wechatQr, color: '#22c55e' },
-    { name: '支付宝', src: alipayQr, color: '#3b82f6' },
+    { name: t('about.wechat'), src: wechatQr, color: '#22c55e' },
+    { name: t('about.alipay'), src: alipayQr, color: '#3b82f6' },
   ];
 
   return (
@@ -44,25 +46,24 @@ export function AboutPage() {
 
           {/* 功能说明 */}
           <p className="text-[var(--color-text-secondary)] text-sm leading-relaxed max-w-[560px] mx-auto mb-2.5">
-            NanoStat 是一款轻量级 Windows 硬件性能监控工具。你可以在桌面查看 CPU、GPU、内存、
-            磁盘和网络状态，也可以在游戏中打开可自定义的悬浮面板，实时关注使用率、温度、网络速率和 FPS。
+            {t('about.desc1')}
           </p>
           <p className="text-[var(--color-text-muted)] text-xs leading-relaxed max-w-[560px] mx-auto">
-            使用提示：部分温度、功耗和 FPS 数据依赖硬件、驱动及系统权限；如果数据显示 N/A，请先刷新或检查相关驱动。
+            {t('about.desc2')}
           </p>
 
           {/* 版本信息 */}
           <div className="grid grid-cols-3 gap-2 mt-6 text-left">
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
-              <p className="text-[11px] text-[var(--color-text-muted)]">当前版本</p>
-              <p className="mt-1 text-[13px] font-semibold text-emerald-500">{appVersion || '读取中...'}</p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">{t('about.version')}</p>
+              <p className="mt-1 text-[13px] font-semibold text-emerald-500">{appVersion || t('about.reading')}</p>
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
-              <p className="text-[11px] text-[var(--color-text-muted)]">最近更新</p>
-              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-12-01</p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">{t('about.updated')}</p>
+              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-12-03</p>
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
-              <p className="text-[11px] text-[var(--color-text-muted)]">许可证</p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">{t('about.license')}</p>
               <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">MIT</p>
             </div>
           </div>
@@ -72,10 +73,10 @@ export function AboutPage() {
         <div className="card p-5 mb-6">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-2 flex items-center gap-2">
             <RefreshCw className="w-4 h-4 text-emerald-400" />
-            版本更新
+            {t('about.updateTitle')}
           </h2>
           <p className="text-[13px] text-[var(--color-text-muted)] mb-4">
-            手动检查新版本，检测到更新后可直接下载安装；应用启动时也会自动检查一次。
+            {t('about.updateDesc')}
           </p>
           {/* 按钮撑满卡片宽度（full 形态本身 w-full，不再限宽） */}
           <UpdateButton variant="full" autoCheck={false} />
@@ -85,7 +86,7 @@ export function AboutPage() {
         <div className="card p-5 mb-6">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-5 flex items-center gap-2">
             <Heart className="w-4 h-4 text-red-400" />
-            开发者
+            {t('about.developer')}
           </h2>
 
           <div className="flex items-center gap-4 p-4 bg-[var(--color-bg-input)] rounded-xl border border-[var(--color-border)]">
@@ -114,7 +115,7 @@ export function AboutPage() {
               <span className="min-w-0">
                 <span className="block text-[13px] font-medium">GitHub</span>
                 <span className="block mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)] group-hover:text-[var(--color-text-secondary)]">
-                  功能建议、问题反馈、查看源码
+                  {t('about.githubDesc')}
                 </span>
               </span>
             </a>
@@ -124,9 +125,9 @@ export function AboutPage() {
             >
               <Mail className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <span className="min-w-0">
-                <span className="block text-[13px] font-medium">邮箱</span>
+                <span className="block text-[13px] font-medium">{t('about.email')}</span>
                 <span className="block mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)] group-hover:text-[var(--color-text-secondary)]">
-                  私下反馈、合作联系和其他问题
+                  {t('about.emailDesc')}
                 </span>
               </span>
             </a>
@@ -138,9 +139,9 @@ export function AboutPage() {
             >
               <Tv className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <span className="min-w-0">
-                <span className="block text-[13px] font-medium">B站 · Evan的像素空间</span>
+                <span className="block text-[13px] font-medium">{t('about.bilibili')}</span>
                 <span className="block mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)] group-hover:text-[var(--color-text-secondary)]">
-                  关注更新、教程和使用演示
+                  {t('about.bilibiliDesc')}
                 </span>
               </span>
             </a>
@@ -152,9 +153,9 @@ export function AboutPage() {
             >
               <Video className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <span className="min-w-0">
-                <span className="block text-[13px] font-medium">抖音 · Evan的像素空间</span>
+                <span className="block text-[13px] font-medium">{t('about.douyin')}</span>
                 <span className="block mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)] group-hover:text-[var(--color-text-secondary)]">
-                  关注更新、教程和使用演示
+                  {t('about.douyinDesc')}
                 </span>
               </span>
             </a>
@@ -165,17 +166,17 @@ export function AboutPage() {
         <div className="card p-5 mb-6">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)] mb-2 flex items-center gap-2">
             <Coffee className="w-4 h-4 text-amber-400" />
-            支持作者
+            {t('about.donate')}
           </h2>
           <p className="text-[13px] text-[var(--color-text-muted)] mb-5">
-            如果这个项目对你有帮助，可以请作者喝杯咖啡 ☕ 自愿原则，感谢支持！
+            {t('about.donateDesc')}
           </p>
           <div className="grid grid-cols-2 gap-4">
             {donateChannels.map(channel => (
               <button
                 key={channel.name}
                 onClick={() => setPreviewQr({ src: channel.src, name: channel.name })}
-                title={`点击放大${channel.name}`}
+                title={t('about.enlarge', { channel: channel.name })}
                 className="flex flex-col items-center gap-2.5 p-4 bg-[var(--color-bg-input)] rounded-xl border border-[var(--color-border)] cursor-pointer transition-all hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5"
               >
                 <img
@@ -195,7 +196,7 @@ export function AboutPage() {
         {/* 版权信息 */}
         <div className="text-center py-5">
           <p className="text-[13px] text-[var(--color-text-muted)]">
-            Copyright © {new Date().getFullYear()} NanoStat. All rights reserved.
+            {t('about.copyright', { year: new Date().getFullYear() })}
           </p>
         </div>
 
@@ -225,7 +226,7 @@ export function AboutPage() {
                   <button
                     onClick={() => setPreviewQr(null)}
                     className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer bg-transparent border-none"
-                    aria-label="关闭"
+                    aria-label={t('common.close')}
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -236,7 +237,7 @@ export function AboutPage() {
                   className="w-[320px] max-w-[70vw] rounded-lg bg-white"
                 />
                 <p className="text-xs text-[var(--color-text-muted)] mt-3">
-                  使用{previewQr.name}扫一扫，感谢您的支持 🎉
+                  {t('about.donateTip', { channel: previewQr.name })}
                 </p>
               </motion.div>
             </motion.div>

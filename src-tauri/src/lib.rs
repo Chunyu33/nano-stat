@@ -63,6 +63,51 @@ static MONITOR_SETTINGS: Lazy<Mutex<MonitorSettings>> = Lazy::new(|| {
     Mutex::new(load_settings_from_file())
 });
 
+/// 界面语言（由前端在启动与切换时通过 apply_language 同步）
+///
+/// 语言本身存在前端 localStorage（与主题同一套跨窗口机制），后端只保留一份内存镜像：
+/// 托盘菜单文案与悬浮面板宽度估算需要它，且这两处都不能等到窗口创建后再问前端。
+static UI_LANGUAGE: Lazy<Mutex<String>> = Lazy::new(|| Mutex::new("zh-CN".to_string()));
+
+/// 当前界面语言（锁中毒时回退简中，不让一处 panic 拖垮命令）
+fn ui_language() -> String {
+    UI_LANGUAGE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// 托盘菜单文案：只翻这两条，未识别的语言码回落英文
+fn tray_labels(lang: &str) -> (&'static str, &'static str) {
+    match lang {
+        "zh-CN" => ("显示主窗口", "退出"),
+        "zh-TW" => ("顯示主視窗", "結束"),
+        "ja" => ("ウィンドウを表示", "終了"),
+        _ => ("Show window", "Quit"),
+    }
+}
+
+/// 构建托盘菜单（创建时与切换语言时共用）
+fn build_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder};
+    let (show_label, quit_label) = tray_labels(lang);
+    let show_item = MenuItemBuilder::with_id("show", show_label).build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", quit_label).build(app)?;
+    MenuBuilder::new(app)
+        .item(&show_item)
+        .separator()
+        .item(&quit_item)
+        .build()
+}
+
+/// 悬浮面板每项的横向宽度估算（em）
+/// 中文标签最短（如「网络」），英文/日文更长（Network / ネットワーク），
+/// 沿用 7.0em 会算窄、把面板内容裁掉，所以按语言放宽
+fn overlay_item_em() -> f64 {
+    match ui_language().as_str() {
+        "en" => 8.0,
+        "ja" => 8.3,
+        _ => 7.0,
+    }
+}
+
 /// 悬浮窗口标签
 const OVERLAY_WINDOW_LABEL: &str = "overlay";
 
@@ -248,6 +293,41 @@ async fn update_monitor_settings(
         }
     }
     
+    Ok(())
+}
+
+/// 同步界面语言
+///
+/// 前端在启动与切换语言时调用：重建托盘菜单（文案硬编码在 Rust 里），
+/// 并按新语言重算已显示的悬浮面板宽度（英文/日文标签更长）
+#[tauri::command]
+fn apply_language(app: tauri::AppHandle, lang: String) -> Result<(), String> {
+    {
+        let mut current = UI_LANGUAGE
+            .lock()
+            .map_err(|e| format!("Failed to lock language: {}", e))?;
+        *current = lang.clone();
+    }
+
+    // 托盘菜单必须重建：MenuItem 的文案创建后不可改
+    if let Some(tray) = app.tray_by_id("main") {
+        let menu = build_tray_menu(&app, &lang).map_err(|e| e.to_string())?;
+        tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
+    }
+
+    // 面板正在显示时立即按新语言重算尺寸；未显示时下次 show 会按新语言算
+    if let Some(window) = app.get_webview_window(OVERLAY_WINDOW_LABEL) {
+        let position = MONITOR_SETTINGS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .position
+            .clone();
+        if let Err(e) = update_overlay_position(&window, &position) {
+            // 尺寸重算失败不该阻断语言切换，只记录
+            eprintln!("按语言重算悬浮面板尺寸失败: {}", e);
+        }
+    }
+
     Ok(())
 }
 
@@ -474,6 +554,8 @@ fn calculate_overlay_position(
 fn overlay_window_size(position: &MonitorPosition, settings: &MonitorSettings) -> (f64, f64) {
     // 字号范围 10-20，超出时钳制（默认 12）
     let fs = settings.font_size.clamp(10, 20) as f64;
+    // 每项宽度估算随界面语言变化（英文/日文标签更长）
+    let em = overlay_item_em();
     // 启用的显示项数量（决定水平宽度 / 垂直高度）
     let d = &settings.display_items;
     let n = [
@@ -487,21 +569,21 @@ fn overlay_window_size(position: &MonitorPosition, settings: &MonitorSettings) -
 
     match position {
         // 水平条（上下中 + 四角）：
-        // 宽度 = padding 28px + 每项约 5.5em + 项间距 1.1em×(n-1)，
-        // 每项内容（标签+数值）按 7.0em 估算（含中文标签余量），随字号线性增长
+        // 宽度 = padding 28px + 每项约 em 宽 + 项间距 1.1em×(n-1)，
+        // 每项内容（标签+数值）按 em 估算（含语言差异余量），随字号线性增长
         MonitorPosition::TopCenter
         | MonitorPosition::BottomCenter
         | MonitorPosition::TopLeft
         | MonitorPosition::TopRight
         | MonitorPosition::BottomLeft
         | MonitorPosition::BottomRight => {
-            let width = 28.0 + fs * (7.0 * n - 1.1);
+            let width = 28.0 + fs * (em * n - 1.1);
             (width, fs * 1.1 + 10.0)
         }
         // 垂直条（左右中）：
         // 高度按实际 CSS 行高与行间距估算，避免窗口比内容高出一大截。
         MonitorPosition::LeftCenter | MonitorPosition::RightCenter => {
-            let width = 28.0 + fs * 7.0;
+            let width = 28.0 + fs * em;
             let height = 10.0 + n * (fs * 1.1) + (n - 1.0) * (fs * 0.25);
             (width, height)
         }
@@ -557,6 +639,7 @@ pub fn run() {
             is_portable,
             get_monitor_settings,
             update_monitor_settings,
+            apply_language,
             show_overlay_window,
             hide_overlay_window,
             update_overlay_position_cmd,
@@ -606,21 +689,12 @@ pub fn run() {
             
             // 创建系统托盘
             use tauri::tray::{TrayIconBuilder, MouseButton, MouseButtonState};
-            use tauri::menu::{MenuBuilder, MenuItemBuilder};
-            
-            // 创建菜单项
-            let show_item = MenuItemBuilder::with_id("show", "显示主窗口").build(app)?;
-            let quit_item = MenuItemBuilder::with_id("quit", "退出").build(app)?;
-            
-            // 创建菜单
-            let menu = MenuBuilder::new(app)
-                .item(&show_item)
-                .separator()
-                .item(&quit_item)
-                .build()?;
-            
-            // 创建托盘图标
-            let _tray = TrayIconBuilder::new()
+
+            // 菜单文案随界面语言（此时前端可能还没同步语言，先用当前镜像，切换时再重建）
+            let menu = build_tray_menu(app.handle(), &ui_language())?;
+
+            // 创建托盘图标（固定 id，apply_language 需要靠它取到实例重建菜单）
+            let _tray = TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
                 .show_menu_on_left_click(false)

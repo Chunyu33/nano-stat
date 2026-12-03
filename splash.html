@@ -22,6 +22,36 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
+
+      // 启动页是静态页，拿不到 i18n 模块，这里内联四种语言的这两句话；
+      // 语言来源与主应用一致：localStorage 优先，没有则按系统语言
+      (function () {
+        var TEXT = {
+          'zh-CN': { tagline: '硬件监控', loading: '正在启动…' },
+          'zh-TW': { tagline: '硬體監控', loading: '正在啟動…' },
+          en: { tagline: 'Hardware Monitor', loading: 'Starting…' },
+          ja: { tagline: 'ハードウェアモニター', loading: '起動中…' },
+        };
+        var stored = null;
+        try {
+          stored = localStorage.getItem('nanostat-lang');
+        } catch (e) {
+          stored = null;
+        }
+        var lang;
+        if (TEXT[stored]) {
+          lang = stored;
+        } else {
+          var raw = (navigator.language || 'en').toLowerCase();
+          if (raw.indexOf('ja') === 0) lang = 'ja';
+          else if (raw.indexOf('hant') >= 0 || raw === 'zh-tw' || raw === 'zh-hk' || raw === 'zh-mo') lang = 'zh-TW';
+          else if (raw.indexOf('zh') === 0) lang = 'zh-CN';
+          else lang = 'en';
+        }
+        // 先定 lang 再渲染，字体栈才能生效（繁中正黑体 / 日文 Yu Gothic）
+        document.documentElement.lang = lang;
+        window.__splashText = TEXT[lang];
+      })();
     </script>
     <style>
       * {
@@ -37,6 +67,14 @@
         overflow: hidden;
         font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
         -webkit-font-smoothing: antialiased;
+      }
+
+      /* 字体栈跟随启动页语言（与主应用同一套回退顺序） */
+      html[lang='zh-TW'] body {
+        font-family: 'Segoe UI', 'Microsoft JhengHei', 'Microsoft YaHei', system-ui, sans-serif;
+      }
+      html[lang='ja'] body {
+        font-family: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', 'Microsoft YaHei', system-ui, sans-serif;
       }
 
       /* 深色主题渐变（翠绿科技风） */
@@ -180,10 +218,17 @@
       </div>
       <div class="logo-text">
         NanoStat
-        <small>硬件监控</small>
+        <small id="splash-tagline">硬件监控</small>
       </div>
     </div>
     <div class="loading-bar"><div class="loading-bar-inner"></div></div>
-    <div class="loading-text">正在启动…</div>
+    <div class="loading-text" id="splash-loading">正在启动…</div>
+    <script>
+      // 文案在 body 解析完后写入，避免脚本早于元素执行
+      if (window.__splashText) {
+        document.getElementById('splash-tagline').textContent = window.__splashText.tagline;
+        document.getElementById('splash-loading').textContent = window.__splashText.loading;
+      }
+    </script>
   </body>
 </html>

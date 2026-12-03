@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { Cpu, MonitorPlay, MemoryStick, HardDrive, Monitor, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
+import { t, useT } from '../../i18n';
 import type { HardwareOverview } from '../../types/hardware';
 
 interface HardwareOverviewSectionProps {
@@ -12,57 +13,63 @@ interface HardwareOverviewSectionProps {
   data: HardwareOverview | null;
 }
 
-/** 生成硬件信息文本 */
+/** 生成硬件信息文本（复制到剪贴板的内容跟随界面语言） */
 function generateHardwareInfoText(data: HardwareOverview): string {
   const lines: string[] = [];
-  lines.push('=== 硬件信息 ===\n');
-  
+  lines.push(`${t('text.header')}\n`);
+
   // CPU
-  lines.push('【处理器】');
-  lines.push(`型号: ${data.cpu.name}`);
-  lines.push(`核心/线程: ${data.cpu.cores}核 / ${data.cpu.threads}线程`);
-  lines.push(`频率: ${data.cpu.frequency}MHz`);
-  lines.push(`使用率: ${data.cpu.usage.toFixed(1)}%`);
+  lines.push(t('text.cpu'));
+  lines.push(`${t('text.model')}: ${data.cpu.name}`);
+  lines.push(t('text.coreThread', { cores: data.cpu.cores, threads: data.cpu.threads }));
+  lines.push(`${t('text.frequency')}: ${data.cpu.frequency}MHz`);
+  lines.push(`${t('text.usage')}: ${data.cpu.usage.toFixed(1)}%`);
   lines.push('');
-  
+
   // GPU
   if (data.gpu) {
-    lines.push('【显卡】');
-    lines.push(`型号: ${data.gpu.name}`);
-    lines.push(`显存: ${(data.gpu.vram_total / 1024).toFixed(0)}GB`);
+    lines.push(t('text.gpu'));
+    lines.push(`${t('text.model')}: ${data.gpu.name}`);
+    lines.push(`${t('text.vram')}: ${(data.gpu.vram_total / 1024).toFixed(0)}GB`);
     if (data.gpu.driver_version) {
-      lines.push(`驱动版本: ${data.gpu.driver_version}`);
+      lines.push(`${t('text.driverVersion')}: ${data.gpu.driver_version}`);
     }
     lines.push('');
   }
-  
+
   // 内存
-  lines.push('【内存】');
-  lines.push(`类型: ${data.memory.memory_type || 'DDR4'}`);
-  lines.push(`容量: ${(data.memory.total / 1024).toFixed(0)}GB`);
-  lines.push(`已用: ${(data.memory.used / 1024).toFixed(1)}GB (${data.memory.usage.toFixed(1)}%)`);
+  lines.push(t('text.memory'));
+  lines.push(`${t('text.type')}: ${data.memory.memory_type || 'DDR4'}`);
+  lines.push(`${t('text.capacity')}: ${(data.memory.total / 1024).toFixed(0)}GB`);
+  lines.push(
+    `${t('text.used')}: ${(data.memory.used / 1024).toFixed(1)}GB (${data.memory.usage.toFixed(1)}%)`,
+  );
   lines.push('');
-  
+
   // 磁盘
-  lines.push('【存储设备】');
+  lines.push(t('text.storage'));
   data.disks.forEach(disk => {
-    lines.push(`${disk.name || disk.mount_point} (${disk.disk_type}): ${disk.total.toFixed(0)}GB, 可用 ${disk.available.toFixed(0)}GB`);
+    lines.push(
+      `${disk.name || disk.mount_point} (${disk.disk_type}): ${disk.total.toFixed(0)}GB, ` +
+        `${t('text.available')} ${disk.available.toFixed(0)}GB`,
+    );
   });
   lines.push('');
-  
+
   // 显示器
   if (data.display && data.display.width > 0 && data.display.refresh_rate > 0) {
-    lines.push('【显示器】');
-    lines.push(`分辨率: ${data.display.width}×${data.display.height}`);
-    lines.push(`刷新率: ${data.display.refresh_rate}Hz`);
+    lines.push(t('text.display'));
+    lines.push(`${t('text.resolution')}: ${data.display.width}×${data.display.height}`);
+    lines.push(`${t('text.refreshRate')}: ${data.display.refresh_rate}Hz`);
   }
-  
+
   return lines.join('\n');
 }
 
 export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const tText = useT();
 
   // 复制硬件信息
   const handleCopyInfo = async () => {
@@ -101,7 +108,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
           <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
             <Cpu className="w-4 h-4 text-emerald-400" />
           </div>
-          <h2 className="flex-1 text-left text-sm font-semibold text-[var(--color-text-primary)]">硬件概览</h2>
+          <h2 className="flex-1 text-left text-sm font-semibold text-[var(--color-text-primary)]">{tText('overview.title')}</h2>
           {isCollapsed ? (
             <ChevronRight className="w-4 h-4 text-gray-400" />
           ) : (
@@ -115,17 +122,17 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
           className={`flex items-center gap-1.5 rounded-md transition-all hover:bg-[var(--color-bg-input)] px-2.5 py-1.5 text-[11px] border border-[var(--color-border)] bg-transparent ${
             copied ? 'text-emerald-500' : 'text-[var(--color-text-muted)]'
           }`}
-          title="复制硬件信息"
+          title={tText('overview.copyTitle')}
         >
           {copied ? (
             <>
               <Check className="w-3 h-3" />
-              已复制
+              {tText('common.copied')}
             </>
           ) : (
             <>
               <Copy className="w-3 h-3" />
-              复制
+              {tText('common.copy')}
             </>
           )}
         </button>
@@ -144,21 +151,21 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="text-xs text-gray-400">处理器</span>
+            <span className="text-xs text-gray-400">{tText('overview.cpu')}</span>
           </div>
           <p className="text-xs font-medium text-[var(--color-text-primary)] mb-1.5">{data.cpu.name}</p>
           <div className="grid grid-cols-2 gap-1 text-xs">
             <div className="text-[var(--color-text-muted)]">
-              核心数: <span className="text-[var(--color-text-secondary)]">{data.cpu.cores}</span>
+              {tText('overview.cores')}: <span className="text-[var(--color-text-secondary)]">{data.cpu.cores}</span>
             </div>
             <div className="text-[var(--color-text-muted)]">
-              线程数: <span className="text-[var(--color-text-secondary)]">{data.cpu.threads}</span>
+              {tText('overview.threads')}: <span className="text-[var(--color-text-secondary)]">{data.cpu.threads}</span>
             </div>
             <div className="text-[var(--color-text-muted)]">
-              频率: <span className="text-emerald-400 font-medium">{data.cpu.frequency}MHz</span>
+              {tText('overview.frequency')}: <span className="text-emerald-400 font-medium">{data.cpu.frequency}MHz</span>
             </div>
             <div className="text-[var(--color-text-muted)]">
-              使用率: <span className="text-emerald-400 font-medium">{data.cpu.usage.toFixed(0)}%</span>
+              {tText('overview.usage')}: <span className="text-emerald-400 font-medium">{data.cpu.usage.toFixed(0)}%</span>
             </div>
           </div>
         </div>
@@ -168,22 +175,26 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
           <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
             <div className="flex items-center gap-1.5 mb-2">
               <MonitorPlay className="w-3.5 h-3.5 text-green-400" />
-              <span className="text-xs text-gray-400">显卡</span>
+              <span className="text-xs text-gray-400">{tText('overview.gpu')}</span>
             </div>
             <p className="text-xs font-medium text-[var(--color-text-primary)] mb-1.5">{data.gpu.name}</p>
             <div className="flex flex-col gap-0.5 text-xs">
               <div className="text-[var(--color-text-muted)]">
-                显存: <span className="text-[var(--color-text-secondary)]">{(data.gpu.vram_total / 1024).toFixed(0)}GB</span>
-                <span className="text-green-400 ml-1">({data.gpu.vram_used > 0 ? ((data.gpu.vram_used / data.gpu.vram_total) * 100).toFixed(0) : 0}% 已用)</span>
+                {tText('overview.vram')}: <span className="text-[var(--color-text-secondary)]">{(data.gpu.vram_total / 1024).toFixed(0)}GB</span>
+                <span className="text-green-400 ml-1">
+                  {tText('overview.vramUsed', {
+                    percent: data.gpu.vram_used > 0 ? ((data.gpu.vram_used / data.gpu.vram_total) * 100).toFixed(0) : 0,
+                  })}
+                </span>
               </div>
               {data.gpu.pcie_info && (
                 <div className="text-[var(--color-text-muted)]">
-                  总线: <span className="text-[var(--color-text-secondary)]">{data.gpu.pcie_info}</span>
+                  {tText('overview.bus')}: <span className="text-[var(--color-text-secondary)]">{data.gpu.pcie_info}</span>
                 </div>
               )}
               {data.gpu.driver_version && (
                 <div className="text-[var(--color-text-muted)]">
-                  驱动: <span className="text-[var(--color-text-secondary)]">{data.gpu.driver_version}</span>
+                  {tText('overview.driver')}: <span className="text-[var(--color-text-secondary)]">{data.gpu.driver_version}</span>
                 </div>
               )}
             </div>
@@ -194,15 +205,15 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <MemoryStick className="w-3.5 h-3.5 text-purple-400" />
-            <span className="text-xs text-gray-400">内存</span>
+            <span className="text-xs text-gray-400">{tText('overview.memory')}</span>
           </div>
           <p className="text-xs font-medium text-[var(--color-text-primary)] mb-1">
             {data.memory.memory_type || 'DDR4'} {(data.memory.total / 1024).toFixed(0)}GB
           </p>
           <div className="text-xs text-[var(--color-text-muted)]">
-            已用: <span className="text-purple-400 font-medium">{(data.memory.used / 1024).toFixed(1)}GB</span>
+            {tText('overview.used')}: <span className="text-purple-400 font-medium">{(data.memory.used / 1024).toFixed(1)}GB</span>
             <span className="mx-2">|</span>
-            可用: <span className="text-[var(--color-text-secondary)]">{(data.memory.available / 1024).toFixed(1)}GB</span>
+            {tText('overview.available')}: <span className="text-[var(--color-text-secondary)]">{(data.memory.available / 1024).toFixed(1)}GB</span>
           </div>
         </div>
 
@@ -210,7 +221,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         <div className="mb-3 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-1.5 mb-2">
             <HardDrive className="w-3.5 h-3.5 text-orange-400" />
-            <span className="text-xs text-gray-400">存储</span>
+            <span className="text-xs text-gray-400">{tText('overview.storage')}</span>
           </div>
           <div className="flex flex-col gap-2">
             {data.disks.slice(0, 4).map((disk, index) => (
@@ -220,9 +231,9 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
                   <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--color-bg-input)] text-[var(--color-text-muted)]">{disk.disk_type}</span>
                 </div>
                 <div className="text-[var(--color-text-muted)]">
-                  容量: <span className="text-orange-400">{disk.total.toFixed(0)}GB</span>
+                  {tText('overview.capacity')}: <span className="text-orange-400">{disk.total.toFixed(0)}GB</span>
                   <span className="mx-1">|</span>
-                  可用: <span className="text-[var(--color-text-secondary)]">{disk.available.toFixed(0)}GB</span>
+                  {tText('overview.available')}: <span className="text-[var(--color-text-secondary)]">{disk.available.toFixed(0)}GB</span>
                 </div>
               </div>
             ))}
@@ -233,17 +244,17 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
         <div>
           <div className="flex items-center gap-1.5 mb-2">
             <Monitor className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-xs text-gray-400">显示器</span>
+            <span className="text-xs text-gray-400">{tText('overview.display')}</span>
           </div>
-          <p className="text-xs font-medium text-[var(--color-text-primary)] mb-1">主显示器</p>
+          <p className="text-xs font-medium text-[var(--color-text-primary)] mb-1">{tText('overview.primaryDisplay')}</p>
           <div className="text-xs text-[var(--color-text-muted)]">
-            分辨率: <span className="text-[var(--color-text-secondary)]">
+            {tText('overview.resolution')}: <span className="text-[var(--color-text-secondary)]">
               {data.display && data.display.width > 0
                 ? `${data.display.width}×${data.display.height}`
                 : '--'}
             </span>
             <span className="mx-2">|</span>
-            刷新率: <span className="text-blue-400 font-medium">
+            {tText('overview.refreshRate')}: <span className="text-blue-400 font-medium">
               {data.display && data.display.refresh_rate > 0 ? `${data.display.refresh_rate}Hz` : '--'}
             </span>
           </div>
@@ -265,7 +276,7 @@ export function HardwareOverviewSection({ data }: HardwareOverviewSectionProps) 
           className="w-full flex items-center justify-center gap-1 mt-2 py-1.5 bg-transparent border-none cursor-pointer text-[var(--color-text-muted)] text-[11px] hover:text-[var(--color-text-secondary)] transition-colors"
         >
           <ChevronDown className="w-3.5 h-3.5" />
-          点击展开更多
+          {tText('overview.expand')}
         </button>
       )}
     </div>

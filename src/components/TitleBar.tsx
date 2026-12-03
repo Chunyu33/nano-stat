@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Minus, Square, X, Settings, PanelLeftClose, PanelLeftOpen, Sun, Moon, Laptop } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useTheme, type ThemeMode } from '../hooks/useTheme';
+import { useT } from '../i18n';
 
 interface TitleBarProps {
   /** 打开设置弹窗的回调 */
@@ -23,10 +24,16 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
   const [isMaximized, setIsMaximized] = useState(false);
   // 主题：标题栏图标按钮循环切换（设置弹窗内的主题区块已移除）
   const { theme, setTheme } = useTheme();
+  // 界面语言
+  const t = useT();
 
   // 循环顺序：深色 -> 浅色 -> 跟随系统 -> 深色
   const themeCycle: ThemeMode[] = ['dark', 'light', 'system'];
-  const themeLabels: Record<ThemeMode, string> = { dark: '深色', light: '浅色', system: '跟随系统' };
+  const themeLabels: Record<ThemeMode, string> = {
+    dark: t('titlebar.themeDark'),
+    light: t('titlebar.themeLight'),
+    system: t('titlebar.themeSystem'),
+  };
   const handleCycleTheme = () => {
     const next = themeCycle[(themeCycle.indexOf(theme) + 1) % themeCycle.length];
     setTheme(next);
@@ -34,7 +41,7 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
 
   // 当前主题对应的图标与提示文案
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Laptop;
-  const themeTitle = `主题：${themeLabels[theme]}（点击切换）`;
+  const themeTitle = t('titlebar.theme', { name: themeLabels[theme] });
 
   // 最小化窗口
   const handleMinimize = async () => {
@@ -90,7 +97,7 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
         <button
           onClick={onToggleSidebar}
           className="no-drag w-8 h-8 flex items-center justify-center rounded-md text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
-          title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+          title={sidebarCollapsed ? t('titlebar.expandSidebar') : t('titlebar.collapseSidebar')}
         >
           {sidebarCollapsed ? (
             <PanelLeftOpen className="w-4 h-4" />
@@ -120,7 +127,7 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
         <button
           onClick={onOpenSettings}
           className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
-          title="设置"
+          title={t('titlebar.settings')}
         >
           <Settings className="w-4 h-4" />
         </button>
@@ -129,21 +136,21 @@ export function TitleBar({ onOpenSettings, title, sidebarCollapsed, onToggleSide
         <button
           onClick={handleMinimize}
           className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
-          title="最小化"
+          title={t('titlebar.minimize')}
         >
           <Minus className="w-4 h-4" />
         </button>
         <button
           onClick={handleMaximize}
           className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-input)] hover:text-[var(--color-text-primary)]"
-          title={isMaximized ? '还原' : '最大化'}
+          title={isMaximized ? t('titlebar.restore') : t('titlebar.maximize')}
         >
           <Square className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={handleClose}
           className="w-10 h-full flex items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:bg-red-500 hover:text-white"
-          title="关闭"
+          title={t('titlebar.close')}
         >
           <X className="w-4 h-4" />
         </button>

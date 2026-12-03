@@ -10,6 +10,12 @@
   --color-primary-dark: #059669;
   --color-primary-light: #34d399;
 
+  /* 强调底色（card-glow）上的文字色：暗色下必须更亮，否则绿底绿字糊成一团 */
+  --color-accent-text: #34d399;
+
+  /* 浮层底色（下拉面板等）：必须足够实，否则下方文字会透上来与选项叠字 */
+  --color-popover: rgba(26, 37, 55, 0.96);
+
   /* 背景色：半透明着色层，透出亚克力模糊后的桌面 */
   --color-bg-main: rgba(10, 14, 20, 0.45);
   --color-bg-sidebar: rgba(8, 12, 18, 0.50);
@@ -54,6 +60,12 @@
   --color-primary: #059669;
   --color-primary-dark: #047857;
   --color-primary-light: #10b981;
+
+  /* 浅色主题下浅绿底需要更深的绿字才够对比度 */
+  --color-accent-text: #047857;
+
+  /* 浮层底色：浅色主题用接近纯白，保证下拉面板遮住下方内容 */
+  --color-popover: rgba(255, 255, 255, 0.96);
 
   /* 背景色：半透明着色层 */
   --color-bg-main: rgba(241, 245, 249, 0.40);
@@ -104,9 +116,29 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* 字体栈按 <html lang> 切换：繁中用微软正黑体、日文用 Yu Gothic，
+   否则共用字形会被简中字体渲染成"串味"的字形（骨、直、具 等字差异明显） */
+:root {
+  --font-sans: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+
+  /* 界面字号令牌：改 --font-scale 即可整体缩放（1 = 默认）。
+     新组件请用这些令牌，别再写死 text-[13px]，否则加"界面字号"设置时只有一半界面会变。
+     已接入：components/ui/Select */
+  --font-scale: 1;
+  --text-xs: calc(11px * var(--font-scale));
+  --text-sm: calc(12px * var(--font-scale));
+  --text-base: calc(13px * var(--font-scale));
+}
+html[lang='zh-TW'] {
+  --font-sans: 'Segoe UI', 'Microsoft JhengHei', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+html[lang='ja'] {
+  --font-sans: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+
 /* body 必须透明：让窗口的亚克力效果把模糊的桌面透进来 */
 body {
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   background-color: transparent;
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
@@ -264,13 +296,10 @@ body {
   box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
-/* 折叠态侧栏整体是"展开把手"：子按钮不再用手型光标，
-   统一改为左右拉伸（↔）光标，与"点击展开"的心智一致；
-   子元素自己的 cursor 会盖住 aside 的，需单独覆写回拉伸光标。
-   退出按钮除外：它是真正的独立点击动作（弹确认弹窗），保持手型 */
-aside[data-collapsed="true"] .nav-item {
-  cursor: ew-resize;
-}
+/* 折叠态侧栏空白区是"展开把手"：aside 本身在折叠时用左右拉伸（↔）光标，
+   与"点击展开"的心智一致。注意只作用于空白区域——
+   菜单图标（.nav-item）是真实导航动作、退出按钮弹确认弹窗，
+   两者都保留自己的手型光标，不被 aside 的 cursor 继承带偏 */
 
 /* 侧边栏退出按钮：常规为玻璃胶囊，hover/确认态转红色警示；
    收起时由内联样式覆写为圆形 */

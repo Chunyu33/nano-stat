@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RealtimeStats, MonitorSettings } from '../types/hardware';
 import { formatSpeed, formatGb, formatDiskRate } from '../utils/format';
+import { useT } from '../i18n';
 
 /** 默认设置 */
 const defaultSettings: MonitorSettings = {
@@ -44,6 +45,8 @@ const defaultSettings: MonitorSettings = {
 export function OverlayPanel() {
   const [stats, setStats] = useState<RealtimeStats | null>(null);
   const [settings, setSettings] = useState<MonitorSettings>(defaultSettings);
+  // 指标标签跟随界面语言；useT 同时订阅语言变化，切换后本窗口自动重渲染
+  const t = useT();
 
   // 加载设置并监听设置变更事件（替代原来的每秒轮询）
   useEffect(() => {
@@ -56,7 +59,7 @@ export function OverlayPanel() {
       }
     };
     loadSettings();
-    
+
     // 监听主窗口设置变更事件，实时响应（位置切换、显示项调整等）
     const unlistenPromise = listen<MonitorSettings>('settings-changed', (event) => {
       setSettings(event.payload);
@@ -104,7 +107,7 @@ export function OverlayPanel() {
       {/* CPU 使用率 */}
       {settings.display_items.cpu && (
         <div className="monitor-item">
-          <span className="monitor-label">CPU</span>
+          <span className="monitor-label">{t('panel.cpu')}</span>
           <span className="monitor-value text-cpu">
             {stats?.cpu_usage.toFixed(0) ?? '--'}%
           </span>
@@ -114,7 +117,7 @@ export function OverlayPanel() {
       {/* GPU 使用率 */}
       {settings.display_items.gpu && (
         <div className="monitor-item">
-          <span className="monitor-label">GPU</span>
+          <span className="monitor-label">{t('panel.gpu')}</span>
           <span className="monitor-value text-gpu">
             {stats?.gpu_usage.toFixed(0) ?? '--'}%
           </span>
@@ -124,7 +127,7 @@ export function OverlayPanel() {
       {/* CPU 温度 */}
       {settings.display_items.cpu_temp && (
         <div className="monitor-item">
-          <span className="monitor-label">CPU温度</span>
+          <span className="monitor-label">{t('panel.cpuTemp')}</span>
           <span className="monitor-value text-temp">
             {stats?.cpu_temp?.toFixed(0) ?? '--'}°C
           </span>
@@ -134,7 +137,7 @@ export function OverlayPanel() {
       {/* GPU 温度 */}
       {settings.display_items.gpu_temp && (
         <div className="monitor-item">
-          <span className="monitor-label">GPU温度</span>
+          <span className="monitor-label">{t('panel.gpuTemp')}</span>
           <span className="monitor-value text-temp">
             {stats?.gpu_temp?.toFixed(0) ?? '--'}°C
           </span>
@@ -144,7 +147,7 @@ export function OverlayPanel() {
       {/* 内存使用率 + 已用容量（GB） */}
       {settings.display_items.memory && (
         <div className="monitor-item">
-          <span className="monitor-label">内存</span>
+          <span className="monitor-label">{t('panel.memory')}</span>
           <span className="monitor-value text-memory">
             {stats?.memory_usage.toFixed(0) ?? '--'}%{' '}
             {stats ? `${formatGb(stats.memory_used)}/${formatGb(stats.memory_total)}` : ''}
@@ -155,7 +158,7 @@ export function OverlayPanel() {
       {/* 网络速率（自动换算 KB/s → MB/s → GB/s） */}
       {settings.display_items.network && (
         <div className="monitor-item">
-          <span className="monitor-label">网络</span>
+          <span className="monitor-label">{t('panel.network')}</span>
           <span className="monitor-value text-network">
             ↓{formatSpeed(stats?.network_stats.download_rate ?? 0)}
           </span>
@@ -165,7 +168,7 @@ export function OverlayPanel() {
       {/* FPS：全程显示（游戏前台为游戏帧率，非游戏为桌面整体帧率） */}
       {settings.display_items.fps && (
         <div className="monitor-item">
-          <span className="monitor-label">FPS</span>
+          <span className="monitor-label">{t('panel.fps')}</span>
           <span className="monitor-value text-fps">
             {stats?.fps != null ? stats.fps.toFixed(0) : '--'}
           </span>
@@ -175,7 +178,7 @@ export function OverlayPanel() {
       {/* 1% Low FPS（帧时间 99 百分位换算；仅游戏前台且有足够帧数时有效） */}
       {settings.display_items.fps_1pct && (
         <div className="monitor-item">
-          <span className="monitor-label">1%Low</span>
+          <span className="monitor-label">{t('panel.fpsLow')}</span>
           <span className="monitor-value text-fps">
             {stats?.fps_1pct != null ? stats.fps_1pct.toFixed(0) : '--'}
           </span>
@@ -185,7 +188,7 @@ export function OverlayPanel() {
       {/* 显存占用（已用/总量） */}
       {settings.display_items.vram && (
         <div className="monitor-item">
-          <span className="monitor-label">显存</span>
+          <span className="monitor-label">{t('panel.vram')}</span>
           <span className="monitor-value text-gpu">
             {stats?.vram_used != null && stats?.vram_total != null
               ? `${formatGb(stats.vram_used)}/${formatGb(stats.vram_total)}`
@@ -197,7 +200,7 @@ export function OverlayPanel() {
       {/* 磁盘读写速率（紧凑单位，如 ↓12.3M ↑2.1M 表示 MB/s） */}
       {settings.display_items.disk && (
         <div className="monitor-item">
-          <span className="monitor-label">磁盘</span>
+          <span className="monitor-label">{t('panel.disk')}</span>
           <span className="monitor-value text-network">
             ↓{stats?.disk_read_rate != null ? formatDiskRate(stats.disk_read_rate) : '--'}{' '}
             ↑{stats?.disk_write_rate != null ? formatDiskRate(stats.disk_write_rate) : '--'}
@@ -208,7 +211,7 @@ export function OverlayPanel() {
       {/* CPU 当前频率 */}
       {settings.display_items.cpu_freq && (
         <div className="monitor-item">
-          <span className="monitor-label">CPU频率</span>
+          <span className="monitor-label">{t('panel.cpuFreq')}</span>
           <span className="monitor-value text-cpu">
             {stats?.cpu_frequency != null ? `${(stats.cpu_frequency / 1000).toFixed(2)}G` : '--'}
           </span>
@@ -218,7 +221,7 @@ export function OverlayPanel() {
       {/* GPU 核心频率 */}
       {settings.display_items.gpu_freq && (
         <div className="monitor-item">
-          <span className="monitor-label">GPU频率</span>
+          <span className="monitor-label">{t('panel.gpuFreq')}</span>
           <span className="monitor-value text-gpu">
             {stats?.gpu_clock != null ? `${(stats.gpu_clock / 1000).toFixed(2)}G` : '--'}
           </span>
@@ -228,7 +231,7 @@ export function OverlayPanel() {
       {/* GPU 功耗 */}
       {settings.display_items.gpu_power && (
         <div className="monitor-item">
-          <span className="monitor-label">GPU功耗</span>
+          <span className="monitor-label">{t('panel.gpuPower')}</span>
           <span className="monitor-value text-temp">
             {stats?.gpu_power != null ? `${stats.gpu_power.toFixed(0)}W` : '--'}
           </span>

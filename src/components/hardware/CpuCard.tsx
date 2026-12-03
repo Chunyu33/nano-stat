@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Cpu, Info } from 'lucide-react';
 import { isLhmDriverMissing } from '../../api/hardware';
 import { tempColor, usageColor } from '../../utils/format';
+import { useT } from '../../i18n';
 import { MetricRow } from './MetricRow';
 import { Sparkline } from './Sparkline';
 import type { CpuInfo } from '../../types/hardware';
@@ -21,6 +22,7 @@ interface CpuCardProps {
 export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
   // PawnIO 驱动是否缺失（用于温度不可用时提示引导安装）
   const [driverMissing, setDriverMissing] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     isLhmDriverMissing().then(setDriverMissing).catch(() => {});
@@ -28,6 +30,8 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
 
   const usageC = usageColor(cpu.usage);
   const tempC = cpu.temperature != null ? tempColor(cpu.temperature) : undefined;
+  // 驱动提示把链接位置留成占位符，语序随语言变化（日语里链接不在句首）
+  const [driverHintBefore, driverHintAfter] = t('cpu.driverHint').split('{driver}');
 
   return (
     <div className="card p-3 flex flex-col">
@@ -37,7 +41,7 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
           <Cpu className="w-3.5 h-3.5 text-sky-400" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">处理器</h3>
+          <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)] leading-tight">{t('cpu.title')}</h3>
           <p className="text-[11px] text-[var(--color-text-muted)] truncate leading-tight mt-0.5">{cpu.name}</p>
         </div>
       </div>
@@ -47,14 +51,14 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
       {/* 核心指标行 */}
       <div className="flex flex-col gap-2.5">
         <MetricRow
-          label="占用"
+          label={t('cpu.usage')}
           value={`${cpu.usage.toFixed(0)}%`}
           color={usageC}
           barPercent={cpu.usage}
           barColor={usageC}
         />
         <MetricRow
-          label="温度"
+          label={t('cpu.temp')}
           value={cpu.temperature != null ? `${cpu.temperature.toFixed(0)}°C` : 'N/A'}
           color={tempC}
           barPercent={cpu.temperature != null ? cpu.temperature : 0}
@@ -65,8 +69,11 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
           <div className="flex items-start gap-1.5 text-[11px] text-[var(--color-text-muted)]">
             <Info className="w-3 h-3 flex-shrink-0 mt-0.5" />
             <span>
-              安装 <a href="https://pawnio.eu" target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">PawnIO 驱动</a>
-              （需管理员）后重启应用即可读取 CPU 温度
+              {driverHintBefore}
+              <a href="https://pawnio.eu" target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">
+                PawnIO {t('overview.driver')}
+              </a>
+              {driverHintAfter}
             </span>
           </div>
         )}
@@ -80,15 +87,15 @@ export function CpuCard({ cpu, usageHistory }: CpuCardProps) {
       {/* 静态参数：紧凑三列，数值等宽 */}
       <div className="grid grid-cols-3 gap-2">
         <div>
-          <span className="block text-[11px] text-[var(--color-text-muted)]">核心数</span>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">{t('cpu.cores')}</span>
           <span className="metric-num text-[13px] font-medium text-[var(--color-text-primary)]">{cpu.cores}</span>
         </div>
         <div>
-          <span className="block text-[11px] text-[var(--color-text-muted)]">线程数</span>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">{t('cpu.threads')}</span>
           <span className="metric-num text-[13px] font-medium text-[var(--color-text-primary)]">{cpu.threads}</span>
         </div>
         <div>
-          <span className="block text-[11px] text-[var(--color-text-muted)]">频率</span>
+          <span className="block text-[11px] text-[var(--color-text-muted)]">{t('cpu.frequency')}</span>
           <span className="metric-num text-[13px] font-medium text-sky-400">{cpu.frequency} MHz</span>
         </div>
       </div>

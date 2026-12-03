@@ -264,6 +264,14 @@ body {
   box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
+/* 折叠态侧栏整体是"展开把手"：子按钮不再用手型光标，
+   统一改为左右拉伸（↔）光标，与"点击展开"的心智一致；
+   子元素自己的 cursor 会盖住 aside 的，需单独覆写回拉伸光标。
+   退出按钮除外：它是真正的独立点击动作（弹确认弹窗），保持手型 */
+aside[data-collapsed="true"] .nav-item {
+  cursor: ew-resize;
+}
+
 /* 侧边栏退出按钮：常规为玻璃胶囊，hover/确认态转红色警示；
    收起时由内联样式覆写为圆形 */
 .nav-exit {

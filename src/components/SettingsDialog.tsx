@@ -171,6 +171,8 @@ function SliderRow({
   onChange: (value: number) => void;
   hint: string;
 }) {
+  // 已走过的比例：渐变填充的分界点（如 80% → 前 80% 轨道为主题色）
+  const pct = ((value - min) / (max - min)) * 100;
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
@@ -184,6 +186,11 @@ function SliderRow({
         step={step}
         value={value}
         onChange={e => onChange(Number(e.target.value))}
+        // 已走过部分用主题色填充、未走过部分保持输入底色：两色都取主题令牌，
+        // 暗色/亮色模式自动适配；内联 background 覆盖纯色 bg 类实现占比填充
+        style={{
+          background: `linear-gradient(to right, var(--color-primary) 0%, var(--color-primary) ${pct}%, var(--color-bg-input) ${pct}%, var(--color-bg-input) 100%)`,
+        }}
         className="w-full h-2 bg-[var(--color-bg-input)] rounded-lg appearance-none cursor-pointer accent-emerald-500 border border-[var(--color-border)]"
       />
       <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5">{hint}</p>
@@ -303,25 +310,10 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
     updateLocalSettings({ ...settingsRef.current, auto_clean_threshold_percent: percent });
   };
 
-  // 保存设置
-  const handleSave = async () => {
+  // 「完成」按钮：设置全程实时落盘生效，无需保存动作；
+  // 这里只需把最终配置同步回父组件状态（setSettings）并关闭弹窗
+  const handleDone = () => {
     onSave(localSettings);
-
-    // 根据启用状态控制悬浮窗口
-    if (localSettings.enabled) {
-      try {
-        await showOverlayWindow();
-      } catch (err) {
-        console.error('Failed to show overlay:', err);
-      }
-    } else {
-      try {
-        await hideOverlayWindow();
-      } catch (err) {
-        console.error('Failed to hide overlay:', err);
-      }
-    }
-
     onOpenChange(false);
   };
 
@@ -536,19 +528,14 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                   </SettingsCard>
                 </div>
 
-                {/* 底部按钮 */}
+                {/* 底部按钮：设置实时保存生效，取消按钮从不回滚、保存按钮是空操作，
+                    两者都会误导用户以为改动不会立即生效，故只留一个「完成」收尾 */}
                 <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--color-border)] bg-[var(--color-bg-sidebar)] flex-shrink-0">
                   <button
-                    onClick={() => onOpenChange(false)}
-                    className="px-5 py-2.5 text-[13px] font-medium text-[var(--color-text-secondary)] bg-transparent border border-[var(--color-border)] rounded-xl cursor-pointer transition-all hover:text-[var(--color-text-primary)]"
+                    onClick={handleDone}
+                    className="px-8 py-2.5 text-[13px] font-semibold text-white bg-[#10b981] border-none rounded-xl cursor-pointer transition-all hover:bg-[#0da271]"
                   >
-                    关闭
-                  </button>
-                  <button
-                    onClick={handleSave}
-                    className="px-6 py-2.5 text-[13px] font-semibold text-white bg-[#10b981] border-none rounded-xl cursor-pointer transition-all hover:bg-[#0da271]"
-                  >
-                    保存设置
+                    完成
                   </button>
                 </div>
               </motion.div>

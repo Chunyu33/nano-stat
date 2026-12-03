@@ -62,9 +62,11 @@ export function Sidebar({ activeItem, onNavigate, collapsed, onToggleCollapse }:
         transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease',
         overflow: 'hidden',
         flexShrink: 0,
-        // 折叠时整栏可点击展开，给 pointer 光标提示
-        cursor: collapsed ? 'pointer' : 'default',
+        // 折叠时整栏是"展开把手"：用左右拉伸光标提示可拖拽展开，
+        // 而非手型（手型意味着"点击按钮"，与整栏展开的心智不符）
+        cursor: collapsed ? 'ew-resize' : 'default',
       }}
+      data-collapsed={collapsed}
     >
       {/* 品牌区：收起时只显示 Logo */}
       <div

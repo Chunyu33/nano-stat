@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it settles. Click the ball to free memory (bubble effects with a floating result), with an
   always-on-top toggle; its position is remembered and its look follows the app theme.
 
+### Changed
+
+- Auto memory release now triggers by memory usage percentage, matching the usage shown on the
+  home page. The old check used "available memory", which stays high because standby cache counts
+  as available, so the threshold was nearly unreachable on machines with plenty of RAM.
+- The memory card gains an "Auto release" row showing when auto release last ran and how much
+  it freed; running without admin rights now clearly warns that the release was incomplete.
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed

@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats } from '../types/hardware';
+import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats, AutoCleanRecord } from '../types/hardware';
 
 /**
  * 获取硬件概览信息
@@ -44,6 +44,13 @@ export async function isPortable(): Promise<boolean> {
  */
 export async function releaseMemory(): Promise<MemCleanResult> {
   return await invoke<MemCleanResult>('release_memory');
+}
+
+/**
+ * 查询最近一次自动内存释放记录（尚未触发过时为 null）
+ */
+export async function getLastAutoClean(): Promise<AutoCleanRecord | null> {
+  return await invoke<AutoCleanRecord | null>('get_last_auto_clean');
 }
 
 /**

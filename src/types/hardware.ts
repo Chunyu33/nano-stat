@@ -282,8 +282,8 @@ export interface MonitorSettings {
   font_size: number;
   /** 是否启用自动内存释放（默认关闭） */
   auto_clean_enabled: boolean;
-  /** 自动释放触发阈值：可用内存低于该值 (MB) 时执行 */
-  auto_clean_threshold_mb: number;
+  /** 自动释放触发阈值：内存占用率达到该值 (%) 时执行（与应用显示的占用率同一口径） */
+  auto_clean_threshold_percent: number;
   /** 是否启用桌面悬浮球（默认关闭） */
   floatball_enabled: boolean;
   /** 悬浮球是否置顶在最前面（默认开启） */
@@ -293,4 +293,18 @@ export interface MonitorSettings {
   floatball_y: number;
   /** 悬浮球直径 (逻辑像素)，可调范围 64-160 */
   floatball_size: number;
+}
+
+/** 最近一次自动内存释放的记录（后端广播 + 内存卡片展示用） */
+export interface AutoCleanRecord {
+  /** 触发时间 (epoch 毫秒) */
+  at_ms: number;
+  /** 本次释放量 (MB，可能为负：测量期间其他程序恰好分配了内存) */
+  freed_mb: number;
+  /** 待机列表是否清理成功（false 基本即非管理员运行） */
+  standby_purged: boolean;
+  /** 是否需要管理员权限才能完整释放 */
+  needs_admin: boolean;
+  /** 释放过程中的错误信息 */
+  error: string | null;
 }

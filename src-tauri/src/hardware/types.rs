@@ -244,9 +244,12 @@ pub struct MonitorSettings {
     /// 是否启用自动内存释放（默认关闭：清缓存会有一瞬磁盘回读，交给用户决定）
     #[serde(default)]
     pub auto_clean_enabled: bool,
-    /// 自动释放触发阈值：可用内存低于该值 (MB) 时执行（默认 2048）
-    #[serde(default = "default_auto_clean_threshold")]
-    pub auto_clean_threshold_mb: u64,
+    /// 自动释放触发阈值：内存占用率达到该值 (%) 时执行（默认 85）。
+    /// 旧版按"可用内存 MB"判定，但 Windows 的"可用"含待机缓存、常年远高于阈值，
+    /// 大内存机器几乎永远无法触发，故改为与 UI 同口径的占用率；
+    /// 旧配置文件里的 auto_clean_threshold_mb 字段会被 serde 静默忽略
+    #[serde(default = "default_auto_clean_threshold_percent")]
+    pub auto_clean_threshold_percent: u8,
     /// 悬浮球开关（默认关闭，是否常驻桌面交给用户决定）
     #[serde(default)]
     pub floatball_enabled: bool,
@@ -263,9 +266,24 @@ pub struct MonitorSettings {
     pub floatball_size: u8,
 }
 
-/// 自动释放阈值的默认值（serde 只支持函数指针，不能内联写 2048）
-fn default_auto_clean_threshold() -> u64 {
-    2048
+/// 自动释放占用率阈值的默认值（serde 只支持函数指针，不能内联写 85）
+fn default_auto_clean_threshold_percent() -> u8 {
+    85
+}
+
+/// 最近一次自动内存释放的记录（内存卡片展示"到底执行了没有"的依据）
+#[derive(Debug, Clone, Serialize)]
+pub struct AutoCleanRecord {
+    /// 触发时间 (epoch 毫秒)
+    pub at_ms: i64,
+    /// 本次释放量 (MB，可能为负：测量期间其他程序恰好分配了内存)
+    pub freed_mb: i64,
+    /// 待机列表是否清理成功（false 基本即非管理员运行）
+    pub standby_purged: bool,
+    /// 是否需要管理员权限才能完整释放
+    pub needs_admin: bool,
+    /// 释放过程中的错误（如 NTSTATUS 文本）
+    pub error: Option<String>,
 }
 
 /// 置顶开关的默认值（serde 的 bool default 是 false，悬浮球置顶要默认开）
@@ -373,7 +391,7 @@ impl Default for MonitorSettings {
             opacity: 80,
             font_size: 12,
             auto_clean_enabled: false,
-            auto_clean_threshold_mb: 2048,
+            auto_clean_threshold_percent: 85,
             floatball_enabled: false,
             floatball_always_on_top: true,
             floatball_x: 0.0,

@@ -298,9 +298,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
     updateLocalSettings({ ...settingsRef.current, floatball_size: size });
   };
 
-  // 处理自动内存释放阈值变更（可用内存低于该值时触发）
-  const handleAutoCleanThresholdChange = (thresholdMb: number) => {
-    updateLocalSettings({ ...settingsRef.current, auto_clean_threshold_mb: thresholdMb });
+  // 处理自动内存释放阈值变更（内存占用率达到该值时触发，与应用显示的占用率同一口径）
+  const handleAutoCleanThresholdChange = (percent: number) => {
+    updateLocalSettings({ ...settingsRef.current, auto_clean_threshold_percent: percent });
   };
 
   // 保存设置
@@ -480,13 +480,13 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
                     {localSettings.auto_clean_enabled && (
                       <SliderRow
                         label="触发阈值"
-                        display={`${(localSettings.auto_clean_threshold_mb / 1024).toFixed(1)} GB`}
-                        min={1024}
-                        max={8192}
-                        step={256}
-                        value={localSettings.auto_clean_threshold_mb}
+                        display={`${localSettings.auto_clean_threshold_percent}%`}
+                        min={50}
+                        max={95}
+                        step={1}
+                        value={localSettings.auto_clean_threshold_percent}
                         onChange={handleAutoCleanThresholdChange}
-                        hint="可用内存低于该值时自动执行释放（冷却 10 分钟，避免频繁清理导致卡顿）；也可在硬件信息页的内存卡片中手动一键释放"
+                        hint="内存占用率达到该值时自动执行释放（与首页显示的占用率一致，冷却 10 分钟）；也可在硬件信息页的内存卡片中手动一键释放"
                       />
                     )}
                   </SettingsCard>

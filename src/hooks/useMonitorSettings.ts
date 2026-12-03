@@ -31,7 +31,7 @@ const defaultSettings: MonitorSettings = {
   opacity: 80,
   font_size: 12,
   auto_clean_enabled: false,
-  auto_clean_threshold_mb: 2048,
+  auto_clean_threshold_percent: 85,
   floatball_enabled: false,
   floatball_always_on_top: true,
   floatball_x: 0,

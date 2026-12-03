@@ -7,7 +7,7 @@
 
 pub mod hardware;
 
-use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats};
+use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats, AutoCleanRecord};
 use std::sync::{Mutex, atomic::{AtomicI64, Ordering}};
 use std::fs;
 use std::path::PathBuf;
@@ -76,9 +76,14 @@ const AUTO_CLEAN_COOLDOWN_MS: i64 = 10 * 60 * 1000;
 /// 上次自动内存释放的时间戳（毫秒）；仅后台线程写入，Relaxed 精度足够
 static LAST_AUTO_CLEAN_MS: AtomicI64 = AtomicI64::new(0);
 
+/// 最近一次自动内存释放的完整记录（None = 本次运行以来尚未触发过）。
+/// 旧实现把 run_release 结果直接丢弃，用户无法区分"没触发/没效果/权限不足失败"
+static LAST_AUTO_CLEAN: Lazy<Mutex<Option<AutoCleanRecord>>> = Lazy::new(|| Mutex::new(None));
+
 /// 自动内存释放轮询：由后台线程每 5 秒调用一次，
-/// 只做轻量阈值检查，达标后才执行完整释放流程
-fn auto_clean_tick() {
+/// 只做轻量阈值检查，达标后才执行完整释放流程；
+/// 需要传 AppHandle 用于广播释放结果（内存卡片监听展示）
+fn auto_clean_tick(app: &tauri::AppHandle) {
     let settings = MONITOR_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if !settings.auto_clean_enabled {
         return;
@@ -90,13 +95,27 @@ fn auto_clean_tick() {
         return;
     }
 
-    // 可用内存仍高于阈值时不释放，避免把缓存内存白白清掉
-    if hardware::memclean::available_memory_mb() >= settings.auto_clean_threshold_mb {
+    // 按内存占用率判定（与 UI 显示同一口径，见 memclean::memory_used_percent）。
+    // 旧版按"可用内存 MB"判定：Windows 的"可用"含待机缓存、常年远高于阈值，
+    // 大内存机器几乎永远无法触发——这是"设置了阈值但不执行"反馈的主因
+    if hardware::memclean::memory_used_percent() < settings.auto_clean_threshold_percent as f64 {
         return;
     }
 
-    hardware::memclean::run_release();
+    let result = hardware::memclean::run_release();
     LAST_AUTO_CLEAN_MS.store(now, Ordering::Relaxed);
+
+    // 记录并广播最近一次自动释放结果，内存卡片展示"时间 + 释放量 + 权限提示"
+    let record = AutoCleanRecord {
+        at_ms: now,
+        freed_mb: result.freed_mb,
+        standby_purged: result.standby_purged,
+        needs_admin: result.needs_admin,
+        error: result.error,
+    };
+    *LAST_AUTO_CLEAN.lock().unwrap_or_else(|e| e.into_inner()) = Some(record.clone());
+    use tauri::Emitter;
+    let _ = app.emit("auto-clean-executed", &record);
 }
 
 /// 获取硬件概览信息
@@ -159,6 +178,14 @@ async fn release_memory() -> Result<MemCleanResult, String> {
     Ok(result)
 }
 
+/// 查询最近一次自动内存释放记录（本次运行尚未触发过时返回 null）
+#[tauri::command]
+fn get_last_auto_clean() -> Option<AutoCleanRecord> {
+    LAST_AUTO_CLEAN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
 /// 获取当前监控设置
 #[tauri::command]
 fn get_monitor_settings() -> MonitorSettings {
@@ -176,39 +203,45 @@ async fn update_monitor_settings(
         .map_err(|e| format!("Failed to lock settings: {}", e))?
         .clone();
 
+    // 位置只由悬浮球拖动时的 save_floatball_position 写入，设置弹窗没有位置编辑；
+    // 弹窗以打开瞬间的快照整体回写，不保留旧位置的话，弹窗打开期间的拖动会被旧值覆盖
+    let mut new_settings = settings;
+    new_settings.floatball_x = old_settings.floatball_x;
+    new_settings.floatball_y = old_settings.floatball_y;
+
     // 先落盘成功，再更新内存：保存失败时内存保持旧值，
     // 避免"内存已是新值、文件还是旧值"的状态分裂（重启后设置回退）
-    save_settings_to_file(&settings)?;
+    save_settings_to_file(&new_settings)?;
 
     // 锁只包内存赋值，不跨文件 I/O，避免阻塞读取设置的其他调用方
     {
         let mut current = MONITOR_SETTINGS.lock()
             .map_err(|e| format!("Failed to lock settings: {}", e))?;
-        *current = settings.clone();
+        *current = new_settings.clone();
     }
 
     // 通知悬浮窗口设置已变更（前端监听后更新显示）
     use tauri::Emitter;
-    let _ = app.emit("settings-changed", &settings);
+    let _ = app.emit("settings-changed", &new_settings);
     
     // 位置/字号变化时同步调整悬浮窗口尺寸（容器随字号自适应，幂等）
     if let Some(window) = app.get_webview_window(OVERLAY_WINDOW_LABEL) {
-        let _ = update_overlay_position(&window, &settings.position);
+        let _ = update_overlay_position(&window, &new_settings.position);
     }
 
     // 悬浮球联动：开关切换显隐（窗口已存在时由 show 内部处理复用）；
     // 置顶变化实时生效，无需重启悬浮球
-    match (old_settings.floatball_enabled, settings.floatball_enabled) {
+    match (old_settings.floatball_enabled, new_settings.floatball_enabled) {
         (false, true) => show_floatball_window(&app)?,
         (true, false) => hide_floatball_window(&app)?,
         _ => {}
     }
-    if settings.floatball_enabled {
+    if new_settings.floatball_enabled {
         if let Some(window) = app.get_webview_window(FLOATBALL_WINDOW_LABEL) {
-            let _ = window.set_always_on_top(settings.floatball_always_on_top);
+            let _ = window.set_always_on_top(new_settings.floatball_always_on_top);
             // 直径变化时同步窗口尺寸（画布按短边自适应，前端无需改动）
-            if old_settings.floatball_size != settings.floatball_size {
-                let px = settings.floatball_size
+            if old_settings.floatball_size != new_settings.floatball_size {
+                let px = new_settings.floatball_size
                     .clamp(FLOATBALL_SIZE_MIN as u8, FLOATBALL_SIZE_MAX as u8) as f64;
                 let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(px, px)));
             }
@@ -531,6 +564,7 @@ pub fn run() {
             hide_floatball,
             save_floatball_position,
             get_floatball_stats,
+            get_last_auto_clean,
         ])
         .setup(|app| {
             // 启动页切换：前端就绪后关闭 splash、显示主窗口（带 8s 超时兜底）
@@ -562,10 +596,12 @@ pub fn run() {
             hardware::fps::ensure_fps_monitor();
 
             // 启动自动内存释放后台线程：线程本身只做轻量阈值检查（每 5 秒），
-            // 不会对性能产生影响，实际的释放流程在阈值达到时才执行
-            std::thread::spawn(|| loop {
+            // 不会对性能产生影响，实际的释放流程在阈值达到时才执行；
+            // AppHandle 克隆进线程，用于广播自动释放结果事件
+            let auto_clean_app = app.handle().clone();
+            std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(5));
-                auto_clean_tick();
+                auto_clean_tick(&auto_clean_app);
             });
             
             // 创建系统托盘

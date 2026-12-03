@@ -77,12 +77,17 @@ const CRITICAL_PROCESS_NAMES: &[&str] = &[
     "explorer",
 ];
 
-/// 获取当前可用内存（MB）。自动释放线程用轻量判断是否达到触发阈值，
-/// 避免每次都执行完整的清理流程
-pub fn available_memory_mb() -> u64 {
+/// 当前内存占用率 (%)：used/total，与硬件信息页显示的占用率完全同一口径
+/// （sysinfo 的 used = total - available）。自动释放按占用率判定阈值，
+/// 避免 Windows 的"可用"含待机缓存导致阈值几乎永远够不到
+pub fn memory_used_percent() -> f64 {
     let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
     sys.refresh_memory();
-    sys.available_memory() / (1024 * 1024)
+    let total = sys.total_memory();
+    if total == 0 {
+        return 0.0;
+    }
+    (total - sys.available_memory()) as f64 / total as f64 * 100.0
 }
 
 /// 执行一次完整的内存释放并返回结果（手动按钮与自动释放共用同一实现）

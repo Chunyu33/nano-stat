@@ -3,11 +3,14 @@
  * 紧凑指标行展示内存使用情况
  */
 
+import { useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { MemoryStick } from 'lucide-react';
 import { usageColor } from '../../utils/format';
 import { MetricRow } from './MetricRow';
 import { Tooltip } from '../Tooltip';
-import type { MemoryInfo } from '../../types/hardware';
+import { getLastAutoClean } from '../../api/hardware';
+import type { MemoryInfo, AutoCleanRecord } from '../../types/hardware';
 
 interface MemoryCardProps {
   /** 内存信息数据 */
@@ -16,6 +19,33 @@ interface MemoryCardProps {
 
 export function MemoryCard({ memory }: MemoryCardProps) {
   const usageC = usageColor(memory.usage);
+
+  // 最近一次自动内存释放记录：初始查一次历史，之后监听后端广播实时更新。
+  // 自动释放完全后台执行，没有这行记录用户无法判断"到底执行了没有"
+  const [lastAutoClean, setLastAutoClean] = useState<AutoCleanRecord | null>(null);
+  useEffect(() => {
+    getLastAutoClean().then(setLastAutoClean).catch(() => {});
+    const unlisten = listen<AutoCleanRecord>('auto-clean-executed', e => setLastAutoClean(e.payload));
+    return () => {
+      unlisten.then(fn => fn()).catch(() => {});
+    };
+  }, []);
+
+  // 行内容：时间 + 释放量（释放量为负/零时如实显示"未释放出内存"）
+  const autoCleanValue = lastAutoClean
+    ? `${new Date(lastAutoClean.at_ms).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} · ` +
+      (lastAutoClean.freed_mb > 0
+        ? `释放 ${(lastAutoClean.freed_mb / 1024).toFixed(1)} GB`
+        : '未释放出内存')
+    : '未触发过';
+
+  // 悬停解释：触发条件、冷却与权限限制一次讲清
+  const autoCleanTooltip = lastAutoClean
+    ? '自动内存释放最近一次执行记录。占用率达到设置中的阈值时自动执行（冷却 10 分钟）。' +
+      (lastAutoClean.needs_admin
+        ? '本次待机列表清理失败：非管理员运行时无法清待机列表，以管理员身份运行才能完整释放。'
+        : '执行正常。')
+    : '开启"自动内存释放"后，内存占用率达到设置中的阈值时自动执行（冷却 10 分钟）；本次运行尚未触发过。';
 
   // 生成虚拟内存的悬停解释文案：带上真实数字（上限 = 物理内存 + 页面文件），
   // 否则像 39G 这种"物理内存以上的数"会让用户看不懂
@@ -87,6 +117,14 @@ export function MemoryCard({ memory }: MemoryCardProps) {
             />
           </Tooltip>
         )}
+        {/* 最近一次自动释放记录：非管理员时黄色提示，悬停可看完整说明 */}
+        <Tooltip fit="fill" content={autoCleanTooltip}>
+          <MetricRow
+            label="自动释放"
+            value={autoCleanValue}
+            color={lastAutoClean?.needs_admin ? '#fbbf24' : undefined}
+          />
+        </Tooltip>
       </div>
     </div>
   );

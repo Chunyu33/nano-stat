@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult } from '../types/hardware';
+import type { HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats } from '../types/hardware';
 
 /**
  * 获取硬件概览信息
@@ -82,4 +82,32 @@ export async function hideOverlayWindow(): Promise<void> {
  */
 export async function updateOverlayPosition(position: MonitorPosition): Promise<void> {
   await invoke('update_overlay_position_cmd', { position });
+}
+
+/**
+ * 获取悬浮球轻量内存数据（悬浮球窗口每秒轮询，只含内存三项）
+ */
+export async function getFloatballStats(): Promise<FloatballStats> {
+  return await invoke<FloatballStats>('get_floatball_stats');
+}
+
+/**
+ * 显示桌面悬浮球窗口
+ */
+export async function showFloatball(): Promise<void> {
+  await invoke('show_floatball');
+}
+
+/**
+ * 隐藏桌面悬浮球窗口
+ */
+export async function hideFloatball(): Promise<void> {
+  await invoke('hide_floatball');
+}
+
+/**
+ * 保存悬浮球拖动后的位置（拖动结束节流调用，重启后还原）
+ */
+export async function saveFloatballPosition(x: number, y: number): Promise<void> {
+  await invoke('save_floatball_position', { x, y });
 }

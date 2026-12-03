@@ -7,7 +7,7 @@
 
 pub mod hardware;
 
-use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult};
+use hardware::types::{HardwareOverview, RealtimeStats, MonitorSettings, MonitorPosition, MemCleanResult, FloatballStats};
 use std::sync::{Mutex, atomic::{AtomicI64, Ordering}};
 use std::fs;
 use std::path::PathBuf;
@@ -65,6 +65,9 @@ static MONITOR_SETTINGS: Lazy<Mutex<MonitorSettings>> = Lazy::new(|| {
 
 /// 悬浮窗口标签
 const OVERLAY_WINDOW_LABEL: &str = "overlay";
+
+/// 悬浮球窗口标签
+const FLOATBALL_WINDOW_LABEL: &str = "floatball";
 
 /// 自动内存释放冷却时间（毫秒）：可用内存长期低于阈值时，反复清待机列表
 /// 会导致缓存页反复回读磁盘（游戏里表现为持续卡顿），所以强制间隔 10 分钟
@@ -168,6 +171,11 @@ async fn update_monitor_settings(
     app: tauri::AppHandle,
     settings: MonitorSettings,
 ) -> Result<(), String> {
+    // 记录旧设置：悬浮球开关的切换方向（开→关隐藏，关→开显示）需要对比才知道
+    let old_settings = MONITOR_SETTINGS.lock()
+        .map_err(|e| format!("Failed to lock settings: {}", e))?
+        .clone();
+
     // 先落盘成功，再更新内存：保存失败时内存保持旧值，
     // 避免"内存已是新值、文件还是旧值"的状态分裂（重启后设置回退）
     save_settings_to_file(&settings)?;
@@ -186,6 +194,25 @@ async fn update_monitor_settings(
     // 位置/字号变化时同步调整悬浮窗口尺寸（容器随字号自适应，幂等）
     if let Some(window) = app.get_webview_window(OVERLAY_WINDOW_LABEL) {
         let _ = update_overlay_position(&window, &settings.position);
+    }
+
+    // 悬浮球联动：开关切换显隐（窗口已存在时由 show 内部处理复用）；
+    // 置顶变化实时生效，无需重启悬浮球
+    match (old_settings.floatball_enabled, settings.floatball_enabled) {
+        (false, true) => show_floatball_window(&app)?,
+        (true, false) => hide_floatball_window(&app)?,
+        _ => {}
+    }
+    if settings.floatball_enabled {
+        if let Some(window) = app.get_webview_window(FLOATBALL_WINDOW_LABEL) {
+            let _ = window.set_always_on_top(settings.floatball_always_on_top);
+            // 直径变化时同步窗口尺寸（画布按短边自适应，前端无需改动）
+            if old_settings.floatball_size != settings.floatball_size {
+                let px = settings.floatball_size
+                    .clamp(FLOATBALL_SIZE_MIN as u8, FLOATBALL_SIZE_MAX as u8) as f64;
+                let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(px, px)));
+            }
+        }
     }
     
     Ok(())
@@ -258,6 +285,110 @@ async fn hide_overlay_window(app: tauri::AppHandle) -> Result<(), String> {
         window.hide().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// 悬浮球直径的可调边界 (逻辑像素)：太小读数挤不下，太大占桌面
+const FLOATBALL_SIZE_MIN: f64 = 64.0;
+const FLOATBALL_SIZE_MAX: f64 = 160.0;
+
+/// 显示桌面悬浮球窗口（设置开启或启动时创建；已存在则只显示并同步置顶状态）
+///
+/// 同步实现：窗口创建/显隐是毫秒级操作，命令与设置联动都走这个内部函数
+fn show_floatball_window(app: &tauri::AppHandle) -> Result<(), String> {
+    let settings = MONITOR_SETTINGS.lock()
+        .map_err(|e| format!("Failed to lock settings: {}", e))?
+        .clone();
+    // 直径从设置读取并钳制到边界（旧配置文件里可能存在越界值）
+    let size = settings.floatball_size.clamp(64, 160) as f64;
+
+    if let Some(window) = app.get_webview_window(FLOATBALL_WINDOW_LABEL) {
+        let _ = window.show();
+        let _ = window.set_always_on_top(settings.floatball_always_on_top);
+        return Ok(());
+    }
+
+    // 初始位置：有历史位置用历史（重启还原），否则放屏幕右下（避开任务栏与托盘留边）
+    let (x, y) = if settings.floatball_x != 0.0 || settings.floatball_y != 0.0 {
+        (settings.floatball_x, settings.floatball_y)
+    } else {
+        let monitor = app.primary_monitor()
+            .map_err(|e| e.to_string())?
+            .ok_or("No primary monitor found")?;
+        let screen_width = monitor.size().width as f64 / monitor.scale_factor();
+        let screen_height = monitor.size().height as f64 / monitor.scale_factor();
+        (screen_width - size - 40.0, screen_height - size - 80.0)
+    };
+
+    WebviewWindowBuilder::new(
+        app,
+        FLOATBALL_WINDOW_LABEL,
+        WebviewUrl::App("floatball.html".into()),
+    )
+    .title("NanoStat FloatBall")
+    .inner_size(size, size)
+    // Windows 会按系统最小窗口宽度钳制创建尺寸（96 宽会被顶到约 132），
+    // 显式声明最小尺寸压掉该行为，窗口是正方形，球才是圆的；
+    // 最小值取可调下界而非当前直径，用户调小到 64 也能生效
+    .min_inner_size(FLOATBALL_SIZE_MIN, FLOATBALL_SIZE_MIN)
+    .position(x, y)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(settings.floatball_always_on_top)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(false)
+    .build()
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/// 隐藏桌面悬浮球窗口（窗口保留，再次开启时秒显）
+fn hide_floatball_window(app: &tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(FLOATBALL_WINDOW_LABEL) {
+        window.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// 显示桌面悬浮球
+#[tauri::command]
+async fn show_floatball(app: tauri::AppHandle) -> Result<(), String> {
+    show_floatball_window(&app)
+}
+
+/// 隐藏桌面悬浮球
+#[tauri::command]
+async fn hide_floatball(app: tauri::AppHandle) -> Result<(), String> {
+    hide_floatball_window(&app)
+}
+
+/// 保存悬浮球拖动后的位置（前端拖动结束节流调用，重启后还原）
+///
+/// 与 update_monitor_settings 相同的"先落盘再更新内存"顺序，避免状态分裂；
+/// 保存后广播 settings-changed 保持各窗口的设置快照一致
+#[tauri::command]
+async fn save_floatball_position(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String> {
+    let mut settings = MONITOR_SETTINGS.lock()
+        .map_err(|e| format!("Failed to lock settings: {}", e))?
+        .clone();
+    settings.floatball_x = x;
+    settings.floatball_y = y;
+    save_settings_to_file(&settings)?;
+    *MONITOR_SETTINGS.lock()
+        .map_err(|e| format!("Failed to lock settings: {}", e))? = settings.clone();
+    use tauri::Emitter;
+    let _ = app.emit("settings-changed", &settings);
+    Ok(())
+}
+
+/// 悬浮球每秒轮询的轻量内存数据（只刷新内存计数器，不拉全量实时指标）
+#[tauri::command]
+async fn get_floatball_stats() -> Result<FloatballStats, String> {
+    tauri::async_runtime::spawn_blocking(hardware::memory::get_floatball_stats)
+        .await
+        .map_err(|e| format!("悬浮球数据采集任务失败: {}", e))
 }
 
 /// 更新悬浮窗口位置
@@ -396,6 +527,10 @@ pub fn run() {
             show_overlay_window,
             hide_overlay_window,
             update_overlay_position_cmd,
+            show_floatball,
+            hide_floatball,
+            save_floatball_position,
+            get_floatball_stats,
         ])
         .setup(|app| {
             // 启动页切换：前端就绪后关闭 splash、显示主窗口（带 8s 超时兜底）
@@ -489,6 +624,17 @@ pub fn run() {
                     tauri::async_runtime::block_on(async {
                         let _ = show_overlay_window(app_handle).await;
                     });
+                });
+            }
+
+            // 启动时按设置自动创建悬浮球（延迟稍长，避开启动期窗口创建高峰）
+            if settings.floatball_enabled {
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(800));
+                    if let Err(e) = show_floatball_window(&app_handle) {
+                        eprintln!("启动悬浮球失败: {}", e);
+                    }
                 });
             }
             

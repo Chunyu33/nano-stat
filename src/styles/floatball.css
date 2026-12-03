@@ -1,0 +1,38 @@
+/* 悬浮球窗口样式：窗体全透明，圆形玻璃球主体交给 Canvas 绘制 */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+/* 球形容器：铺满窗口，裁成圆形（命中区域即球面，边缘透明区不挡点击） */
+.fb-root {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  /* 整球可点击释放：hover 给可点击指针提示 */
+  cursor: pointer;
+  user-select: none;
+  /* 触屏/笔输入下禁用浏览器手势，拖动判定全部自己处理 */
+  touch-action: none;
+}
+
+.fb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

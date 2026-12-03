@@ -141,6 +141,16 @@ export interface NetworkStats {
   latency: number | null;
 }
 
+/** 悬浮球轻量内存数据 */
+export interface FloatballStats {
+  /** 已用内存 (MB) */
+  used_mb: number;
+  /** 总内存 (MB) */
+  total_mb: number;
+  /** 可用内存 (MB) */
+  available_mb: number;
+}
+
 /** 实时监控数据 */
 export interface RealtimeStats {
   /** CPU 使用率 (0-100) */
@@ -274,4 +284,13 @@ export interface MonitorSettings {
   auto_clean_enabled: boolean;
   /** 自动释放触发阈值：可用内存低于该值 (MB) 时执行 */
   auto_clean_threshold_mb: number;
+  /** 是否启用桌面悬浮球（默认关闭） */
+  floatball_enabled: boolean;
+  /** 悬浮球是否置顶在最前面（默认开启） */
+  floatball_always_on_top: boolean;
+  /** 悬浮球上次拖动位置 (逻辑像素)，0 表示从未记录 */
+  floatball_x: number;
+  floatball_y: number;
+  /** 悬浮球直径 (逻辑像素)，可调范围 64-160 */
+  floatball_size: number;
 }

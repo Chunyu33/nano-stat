@@ -32,6 +32,11 @@ const defaultSettings: MonitorSettings = {
   font_size: 12,
   auto_clean_enabled: false,
   auto_clean_threshold_mb: 2048,
+  floatball_enabled: false,
+  floatball_always_on_top: true,
+  floatball_x: 0,
+  floatball_y: 0,
+  floatball_size: 96,
 };
 
 interface UseMonitorSettingsResult {

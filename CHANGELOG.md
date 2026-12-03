@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Desktop float ball** — an optional always-there bubble that turns memory usage into liquid:
+  the level rises with usage and drops when released; dragging sloshes and tilts the liquid until
+  it settles. Click the ball to free memory (bubble effects with a floating result), with an
+  always-on-top toggle; its position is remembered and its look follows the app theme.
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed

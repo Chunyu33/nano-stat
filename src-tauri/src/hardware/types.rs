@@ -215,6 +215,17 @@ pub struct NetworkRealtime {
     pub info: NetworkInfo,
 }
 
+/// 悬浮球数据包（轻量：只含内存三项，悬浮球每秒轮询不值得拉全量实时指标）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FloatballStats {
+    /// 已用内存 (MB)
+    pub used_mb: u64,
+    /// 总内存 (MB)
+    pub total_mb: u64,
+    /// 可用内存 (MB)
+    pub available_mb: u64,
+}
+
 /// 监控设置
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MonitorSettings {
@@ -236,11 +247,35 @@ pub struct MonitorSettings {
     /// 自动释放触发阈值：可用内存低于该值 (MB) 时执行（默认 2048）
     #[serde(default = "default_auto_clean_threshold")]
     pub auto_clean_threshold_mb: u64,
+    /// 悬浮球开关（默认关闭，是否常驻桌面交给用户决定）
+    #[serde(default)]
+    pub floatball_enabled: bool,
+    /// 悬浮球是否置顶在最前面（默认开启：悬浮球的价值就在于始终可见）
+    #[serde(default = "default_true")]
+    pub floatball_always_on_top: bool,
+    /// 悬浮球上次拖动位置 (逻辑像素)，重启还原；0 表示从未记录（首次放置在屏幕右下）
+    #[serde(default)]
+    pub floatball_x: f64,
+    #[serde(default)]
+    pub floatball_y: f64,
+    /// 悬浮球直径 (逻辑像素)，可调范围 64-160（设置弹窗滑杆与后端读取处同步钳制）
+    #[serde(default = "default_floatball_size")]
+    pub floatball_size: u8,
 }
 
 /// 自动释放阈值的默认值（serde 只支持函数指针，不能内联写 2048）
 fn default_auto_clean_threshold() -> u64 {
     2048
+}
+
+/// 置顶开关的默认值（serde 的 bool default 是 false，悬浮球置顶要默认开）
+fn default_true() -> bool {
+    true
+}
+
+/// 悬浮球直径默认值（serde 只支持函数指针）
+fn default_floatball_size() -> u8 {
+    96
 }
 
 /// 监控面板位置
@@ -339,6 +374,11 @@ impl Default for MonitorSettings {
             font_size: 12,
             auto_clean_enabled: false,
             auto_clean_threshold_mb: 2048,
+            floatball_enabled: false,
+            floatball_always_on_top: true,
+            floatball_x: 0.0,
+            floatball_y: 0.0,
+            floatball_size: 96,
         }
     }
 }

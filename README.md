@@ -29,6 +29,10 @@ A lightweight, modern desktop hardware monitoring tool for Windows — real-time
   the foreground process emits no frames — always shown, never inflated by background processes
 - **Memory release** — one-click cleanup of the system cache and memory held by idle apps;
   optional auto-release when free memory drops below a threshold (off by default)
+- **Desktop float ball** — an optional always-there bubble that turns memory usage into liquid:
+  the level rises with usage and drops when released; dragging sloshes and tilts the liquid until
+  it settles. Click the ball to free memory (bubble effects with a floating result), with an
+  always-on-top toggle; its position is remembered
 - **Wide GPU support** — NVIDIA via NVML (full telemetry); AMD / Intel via WMI (basic info)
 - **CPU temperature** — WMI thermal zone out of the box; with the optional PawnIO kernel driver
   (run as admin) full MSR-based CPU/motherboard temps via the LibreHardwareMonitor bridge

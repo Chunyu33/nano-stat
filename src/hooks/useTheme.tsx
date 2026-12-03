@@ -15,7 +15,9 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const THEME_STORAGE_KEY = 'nanostat-theme';
+// 导出供其他窗口（如悬浮球）读同一份主题设置：localStorage 同源共享，
+// 跨窗口的变更通过 storage 事件同步
+export const THEME_STORAGE_KEY = 'nanostat-theme';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => {

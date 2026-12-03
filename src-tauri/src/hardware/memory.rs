@@ -3,7 +3,8 @@
 //! 负责采集系统内存使用情况
 
 use sysinfo::System;
-use super::types::MemoryInfo;
+use super::types::{FloatballStats, MemoryInfo};
+use super::SYSTEM;
 use windows_sys::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
 
 /// 获取提交内存信息（commit charge，单位 MB）
@@ -63,5 +64,16 @@ pub fn get_memory_usage(sys: &System) -> f32 {
         (used as f32 / total as f32) * 100.0
     } else {
         0.0
+    }
+}
+
+/// 悬浮球轻量数据：只刷新内存计数器取三项（悬浮球每秒轮询，避免拉全量实时指标的额外开销）
+pub fn get_floatball_stats() -> FloatballStats {
+    let mut sys = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
+    sys.refresh_memory();
+    FloatballStats {
+        total_mb: sys.total_memory() / (1024 * 1024),
+        used_mb: sys.used_memory() / (1024 * 1024),
+        available_mb: sys.available_memory() / (1024 * 1024),
     }
 }

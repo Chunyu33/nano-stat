@@ -16,6 +16,7 @@ export default defineConfig(async () => ({
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "overlay.html"),
         splash: resolve(__dirname, "splash.html"),
+        floatball: resolve(__dirname, "floatball.html"),
       },
     },
   },

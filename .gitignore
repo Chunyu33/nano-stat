@@ -26,6 +26,9 @@ src-tauri/lhm-bridge/obj/
 # 根目录散落的桥接构建产物（正式产物在 src-tauri/lhm-bridge/bin/，勿提交）
 /lhm-bridge/
 
+# 用户文档（docs/ 下的说明文件仅供发布时参考，不入库）
+/docs/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

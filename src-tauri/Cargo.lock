@@ -2198,7 +2198,7 @@ dependencies = [
 
 [[package]]
 name = "nanostat"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "chrono",
  "dirs 5.0.1",

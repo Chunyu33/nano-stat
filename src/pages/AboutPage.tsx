@@ -60,7 +60,7 @@ export function AboutPage() {
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">{t('about.updated')}</p>
-              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-12-03</p>
+              <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">2026-12-18</p>
             </div>
             <div className="rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] px-3 py-2.5">
               <p className="text-[11px] text-[var(--color-text-muted)]">{t('about.license')}</p>

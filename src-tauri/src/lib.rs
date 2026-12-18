@@ -521,8 +521,10 @@ fn calculate_overlay_position(
     window_width: f64,
     window_height: f64,
 ) -> (f64, f64) {
-    // 悬浮窗贴合屏幕边缘，不额外留出外部间距
-    let margin = 0.0;
+    // 悬浮窗与屏幕边缘保留 8px 逻辑间距：完全贴边时，圆角玻璃面板会紧贴屏幕边缘，
+    // 视觉上没有边距、圆角也被屏幕边缘吞掉（尤其左右居中位置最明显）；
+    // 居中定位的轴向不受影响，只有与屏幕边缘相邻的那一侧被推入 8px
+    let margin = 8.0;
     match position {
         MonitorPosition::TopCenter => (
             (screen_width - window_width) / 2.0,

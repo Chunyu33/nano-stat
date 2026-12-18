@@ -334,10 +334,14 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Setting
               <motion.div className="fixed inset-0 bg-black/45 backdrop-blur-md z-50" {...overlayMotion} />
             </Dialog.Overlay>
 
-            {/* 弹窗内容 */}
+            {/* 弹窗内容：
+                必须用 overflow-clip 而非 overflow-hidden：hidden 仍是可滚动容器，
+                点击显示项 checkbox 时焦点落到 sr-only 的原生 input，浏览器的焦点滚动
+                会把整个弹窗容器滚出 ~167px，标题栏被滚出视区、「完成」按钮弹到中部；
+                clip 只裁剪不可滚动，焦点滚动无法再移动容器 */}
             <Dialog.Content forceMount asChild>
               <motion.div
-                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[50vw] min-w-[560px] max-w-[900px] max-h-[85vh] rounded-2xl glass-panel z-50 overflow-hidden border border-[var(--color-border)] flex flex-col"
+                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[50vw] min-w-[560px] max-w-[900px] max-h-[85vh] rounded-2xl glass-panel z-50 overflow-clip border border-[var(--color-border)] flex flex-col"
                 {...contentMotion}
               >
                 {/* 标题栏 */}
